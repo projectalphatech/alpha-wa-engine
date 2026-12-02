@@ -7,7 +7,7 @@ echo "ALPHA_WA_ADMIN_TOKEN=$(openssl rand -hex 24)" > .env
 docker compose up -d        # uses docker-compose.yml from this repo
 ```
 
-- Images: `ghcr.io/projectalphatech/alpha-wa-engine:<version>` (distroless) and `:<version>-ffmpeg` (adds ffmpeg for stickers, GIFs and voice-note waveforms). linux/amd64 and linux/arm64.
+- Images: `ghcr.io/projectalphatech/alpha-wa-engine:<version>` (distroless, version without the `v`, like `:0.5.0-rc.1`) and `:<version>-ffmpeg` (adds ffmpeg for stickers, GIFs and voice-note waveforms). linux/amd64 and linux/arm64.
 - Data lives in the `/data` volume: `sessions.json` and one folder per number with its `engine.db`.
 - The port is published on `127.0.0.1` only. Put a reverse proxy with TLS in front if other machines need it.
 
