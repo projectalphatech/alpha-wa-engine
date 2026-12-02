@@ -1,0 +1,7 @@
+*.exe
+*.db
+*.db-*
+Dockerfile
+.dockerignore
+docker-compose.yml
+node_modules

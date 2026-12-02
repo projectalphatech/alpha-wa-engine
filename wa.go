@@ -25,6 +25,7 @@ type meow struct {
 	sent     *idRing      // ids we sent, to drop their fromMe echoes
 	polls    sync.Map     // poll message id -> []string options, to name inbound votes
 	receipts *Receipts    // delivery/read tracking of what we sent; nil = off
+	history  *History     // message history; nil = off
 }
 
 func (m *meow) State() string {
@@ -53,6 +54,7 @@ func (m *meow) send(ctx context.Context, chatID string, msg *waE2E.Message) (str
 	}
 	m.sent.Add(resp.ID)
 	m.receipts.Sent(resp.ID, chatID, time.Now())
+	m.history.Out(resp.ID, chatID, msg, time.Now())
 	return resp.ID, nil
 }
 

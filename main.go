@@ -67,6 +67,7 @@ type config struct {
 	labels         bool
 	linkPreview    bool   // WHATSAPP_LINK_PREVIEW=1: link cards on /send
 	rejectCalls    bool   // WHATSAPP_REJECT_CALLS=1
+	historyDays    int    // WHATSAPP_HISTORY_DAYS: message history kept for /chats, /history and /mcp; 0 = off
 	callReply      string // WHATSAPP_CALL_REPLY: text sent after a rejected call
 	nora           noraCfg
 	guard          guardCfg
@@ -159,6 +160,7 @@ func buildConfig(c config, env getenv) config {
 	c.labels = env("WHATSAPP_LABELS") == "1"
 	c.linkPreview = envOn(env, "WHATSAPP_LINK_PREVIEW")
 	c.rejectCalls = envOn(env, "WHATSAPP_REJECT_CALLS")
+	c.historyDays = envInt(env, "WHATSAPP_HISTORY_DAYS", 30)
 	c.callReply = strings.TrimSpace(env("WHATSAPP_CALL_REPLY"))
 	c.nora = loadNora(env)
 	c.guard = loadGuard(env, c.nora.founders)
@@ -199,7 +201,7 @@ func main() {
 		if len(token) < 24 {
 			log.Fatalf("FATAL: manager mode needs ALPHA_WA_ADMIN_TOKEN (24+ characters)")
 		}
-		ln := listen(c.port) // bind first: a second manager must not open the same logins
+		ln := listen(os.Getenv("ALPHA_WA_LISTEN"), c.port) // bind first: a second manager must not open the same logins
 		m, err := NewManager(c.data, logger)
 		if err != nil {
 			log.Fatalf("FATAL: manager: %v", err)
@@ -218,7 +220,7 @@ func main() {
 		}
 		os.Exit(pair(context.Background(), s.cli, c))
 	}
-	ln := listen(c.port)
+	ln := listen("", c.port) // single mode has no token: loopback only
 	s, err := openStore(c, logger)
 	if err != nil {
 		log.Fatalf("FATAL: %v", err)
@@ -231,10 +233,15 @@ func main() {
 	s.Close()
 }
 
-func listen(port int) net.Listener {
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+// listen binds host:port; host defaults to 127.0.0.1. ALPHA_WA_LISTEN=0.0.0.0 (manager only) is for Docker.
+func listen(host string, port int) net.Listener {
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		log.Fatalf("FATAL: port %d already in use on 127.0.0.1 or not bindable: %v", port, err)
+		log.Fatalf("FATAL: %s already in use or not bindable: %v", addr, err)
 	}
 	return ln
 }
@@ -308,6 +315,7 @@ func handleEvent(evt any, s *Session) {
 	case *events.Message:
 		s.lastInbound.Store(time.Now().Unix())
 		if ev := onMessage(v, c, s.cli, wa, s.inbox); ev != nil {
+			s.history.In(*ev)
 			s.rules.inbound(*ev, time.Now())
 			s.guard.inbound(*ev, time.Now())
 			s.record("message")

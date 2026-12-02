@@ -23,17 +23,18 @@ import (
 )
 
 type Session struct {
-	c      config
-	db     *sql.DB
-	cli    *whatsmeow.Client
-	wa     *meow
-	inbox  *Inbox
-	rules  *rules
-	guard  *guard
-	sched  *Schedule
-	routes http.Handler
-	cancel context.CancelFunc
-	worker sync.WaitGroup
+	c       config
+	db      *sql.DB
+	cli     *whatsmeow.Client
+	wa      *meow
+	inbox   *Inbox
+	rules   *rules
+	guard   *guard
+	sched   *Schedule
+	history *History
+	routes  http.Handler
+	cancel  context.CancelFunc
+	worker  sync.WaitGroup
 	// outage tracking, owned by the worker goroutine
 	downSince   time.Time
 	downAlerted bool
@@ -84,12 +85,16 @@ func openStore(c config, logger waLog.Logger) (*Session, error) {
 	if s.sched, err = NewSchedule(db); err != nil {
 		return fail("schedule table", err)
 	}
+	if s.history, err = NewHistory(db, c.historyDays); err != nil {
+		return fail("history table", err)
+	}
+	s.wa.history = s.history
 	s.rules = newRules(c.nora, c.journal, s.wa)
 	s.guard = newGuard(c.guard, c.journal, s.wa.receipts)
 	srv := &Server{wa: s.wa, inbox: s.inbox, scriptHash: c.scriptHash, session: c.session, readReceipts: c.readReceipts,
 		maxLen: c.maxLen, chunkDelay: c.chunkDelay, linkPreview: c.linkPreview, sendTimeout: c.sendTimeout, start: time.Now(),
 		labelsOn: c.labels, labelsFile: filepath.Join(c.session, "labels.json"), rules: s.rules, receipts: s.wa.receipts,
-		guard: s.guard, sched: s.sched}
+		guard: s.guard, sched: s.sched, history: s.history}
 	s.routes = srv.routes()
 	return s, nil
 }

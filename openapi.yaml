@@ -1,0 +1,444 @@
+openapi: 3.0.3
+info:
+  title: alpha-wa-engine
+  version: "1"
+  description: |
+    WhatsApp HTTP API for agents and apps. One binary, one SQLite file per number.
+
+    Two ways to run it:
+    - **Manager mode** (`--manager`, many numbers): number routes live under `/n/{number}/...`;
+      the manager routes (`/sessions`, `/metrics`, `/mcp`) are at the root.
+      Every request needs `Authorization: Bearer <ALPHA_WA_ADMIN_TOKEN>`.
+    - **Single mode** (one number): the number routes are at the root, on `127.0.0.1` only.
+
+    Sends pass the ban guard (rate limits, warm-up), the opt-out list and any send rules.
+    A refused send answers 200 with `success: false` and an `error` code, or 429 with `retryAfter`.
+servers:
+  - url: http://127.0.0.1:3100/n/{number}
+    description: Manager mode, one number
+    variables:
+      number:
+        default: main
+  - url: http://127.0.0.1:3000
+    description: Single mode
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,63}$" }
+    limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 500, default: 50 }
+  schemas:
+    ChatId:
+      type: string
+      description: "JID: 2010...@s.whatsapp.net, ...@lid or ...@g.us"
+      example: 201000000001@s.whatsapp.net
+    Result:
+      type: object
+      properties:
+        success: { type: boolean }
+        messageId: { type: string }
+        error: { type: string, description: "e.g. opted_out, rate_limited, not_connected, not_on_whatsapp" }
+        retryAfter: { type: integer, description: Seconds, with rate_limited }
+    Message:
+      type: object
+      properties:
+        id: { type: string }
+        chatId: { $ref: "#/components/schemas/ChatId" }
+        sender: { type: string }
+        name: { type: string }
+        fromMe: { type: boolean }
+        at: { type: integer, description: Unix seconds }
+        type: { type: string, example: text }
+        body: { type: string }
+    Event:
+      type: object
+      description: An inbound message as queued for clients and sent to webhooks (messages.upsert).
+      additionalProperties: true
+    SendBody:
+      type: object
+      required: [chatId]
+      properties:
+        chatId: { $ref: "#/components/schemas/ChatId" }
+  responses:
+    Result:
+      description: Send result
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Result" }
+    Json:
+      description: JSON
+      content:
+        application/json:
+          schema: { type: object, additionalProperties: true }
+paths:
+  /health:
+    get:
+      summary: Connection state, queue, guard and health score
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /messages:
+    get:
+      summary: Drain queued inbound events (for a polling client)
+      responses:
+        "200":
+          description: Events, oldest first
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Event" } }
+  /requeue:
+    post:
+      summary: Put an event back at the front of the queue
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { event: { $ref: "#/components/schemas/Event" } } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /send:
+    post:
+      summary: Send a text message (a link gets a preview card)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SendBody"
+                - type: object
+                  required: [message]
+                  properties:
+                    message: { type: string }
+                    replyTo: { type: string, description: Message id to quote }
+                    requireExists: { type: boolean }
+                    requireOnWhatsApp: { type: boolean }
+                    force: { type: boolean, description: Skip the warm-up limit (not the opt-out list) }
+      responses:
+        "200": { $ref: "#/components/responses/Result" }
+        "429": { $ref: "#/components/responses/Result" }
+        "503": { $ref: "#/components/responses/Result" }
+  /send-media:
+    post:
+      summary: Send a file from the engine host
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SendBody"
+                - type: object
+                  required: [filePath]
+                  properties:
+                    filePath: { type: string, description: Absolute path on the engine host }
+                    mediaType: { type: string, enum: [image, video, audio, voice, document, sticker] }
+                    caption: { type: string }
+                    fileName: { type: string }
+      responses: { "200": { $ref: "#/components/responses/Result" } }
+  /send-poll:
+    post:
+      summary: Send a poll
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SendBody"
+                - type: object
+                  required: [question, options]
+                  properties:
+                    question: { type: string }
+                    options: { type: array, items: { type: string }, minItems: 2 }
+                    selectableCount: { type: integer }
+      responses: { "200": { $ref: "#/components/responses/Result" } }
+  /send-location:
+    post:
+      summary: Send a location pin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SendBody"
+                - type: object
+                  required: [latitude, longitude]
+                  properties:
+                    latitude: { type: number }
+                    longitude: { type: number }
+                    name: { type: string }
+                    address: { type: string }
+      responses: { "200": { $ref: "#/components/responses/Result" } }
+  /send-contact:
+    post:
+      summary: Send a contact card (vCard)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SendBody"
+                - type: object
+                  required: [name, phone]
+                  properties:
+                    name: { type: string }
+                    phone: { type: string }
+      responses: { "200": { $ref: "#/components/responses/Result" } }
+  /edit:
+    post:
+      summary: Edit one of our own text messages
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SendBody"
+                - type: object
+                  required: [messageId, message]
+                  properties:
+                    messageId: { type: string }
+                    message: { type: string }
+      responses: { "200": { $ref: "#/components/responses/Result" } }
+  /react:
+    post:
+      summary: React to a message (empty emoji removes it)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SendBody"
+                - type: object
+                  required: [messageId, emoji]
+                  properties:
+                    messageId: { type: string }
+                    emoji: { type: string }
+                    fromMe: { type: boolean }
+                    participant: { type: string, description: "In groups: who sent the message, unless fromMe" }
+      responses: { "200": { $ref: "#/components/responses/Result" } }
+  /revoke:
+    post:
+      summary: Delete one of our own messages for everyone
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SendBody"
+                - type: object
+                  required: [messageId]
+                  properties:
+                    messageId: { type: string }
+      responses: { "200": { $ref: "#/components/responses/Result" } }
+  /typing:
+    post:
+      summary: Show "typing..." in a chat
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SendBody" }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /read:
+    post:
+      summary: Mark a message as read (blue ticks)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                key:
+                  type: object
+                  description: The readReceiptKey of an inbound event
+                  properties:
+                    remoteJid: { type: string }
+                    id: { type: string }
+                    participant: { type: string }
+                    fromMe: { type: boolean }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /onwhatsapp:
+    post:
+      summary: Check which phone numbers have WhatsApp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phones: { type: array, items: { type: string } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /chat/{id}:
+    get:
+      summary: Chat or group info
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ChatId" } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /labels:
+    get:
+      summary: WhatsApp Business labels
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /label:
+    post:
+      summary: Add or remove labels on a chat (WhatsApp Business)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SendBody"
+                - type: object
+                  properties:
+                    add: { type: string }
+                    remove: { type: array, items: { type: string } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /receipts:
+    get:
+      summary: Sent messages with delivered and read times
+      parameters:
+        - { name: chat, in: query, schema: { $ref: "#/components/schemas/ChatId" } }
+        - $ref: "#/components/parameters/limit"
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /chats:
+    get:
+      summary: Chats from message history, newest first
+      parameters: [{ $ref: "#/components/parameters/limit" }]
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /history:
+    get:
+      summary: Messages from history, newest first; q searches text
+      parameters:
+        - { name: chatId, in: query, schema: { $ref: "#/components/schemas/ChatId" } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: before, in: query, schema: { type: integer }, description: Unix seconds }
+        - $ref: "#/components/parameters/limit"
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Message" } }
+  /schedule:
+    post:
+      summary: Send later, once or daily/weekly (survives restarts)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [at, body]
+              properties:
+                at: { oneOf: [{ type: string, format: date-time }, { type: integer }], description: RFC 3339 or unix seconds, within 12 months }
+                repeat: { type: string, enum: [daily, weekly] }
+                path: { type: string, enum: [/send, /send-media, /send-poll, /send-location, /send-contact], default: /send }
+                body: { type: object, description: That endpoint's request }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+    get:
+      summary: List scheduled sends
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /schedule/{id}:
+    delete:
+      summary: Remove a scheduled send
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+
+  # Manager routes (root of the manager, not under /n/{number})
+  /sessions:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    get:
+      summary: List numbers with state and health
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /sessions/{id}:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      summary: Add or update a number
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session]
+              properties:
+                session: { type: string, description: Folder for this number's engine.db }
+                mode: { type: string, enum: [bot, self] }
+                env: { type: object, additionalProperties: { type: string }, description: "WHATSAPP_* settings for this number" }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+    delete:
+      summary: Stop and remove a number (its folder is kept)
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /sessions/{id}/pair:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      summary: Link by pairing code instead of QR
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { phone: { type: string } } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /sessions/{id}/qr:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      summary: Current QR code to link the number
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /sessions/{id}/messages:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      summary: Drain the number's queued inbound events
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /sessions/{id}/webhooks:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      summary: The number's webhooks
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+    put:
+      summary: Replace the number's webhooks (up to 5)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                urls:
+                  type: array
+                  maxItems: 5
+                  items:
+                    oneOf:
+                      - { type: string, format: uri }
+                      - type: object
+                        properties:
+                          url: { type: string, format: uri }
+                          events: { type: array, items: { type: string, enum: [messages.upsert, message.status, connection.update, qr.updated, session.logout, call] } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /metrics:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    get:
+      summary: Prometheus gauges per number
+      responses: { "200": { description: Prometheus text format, content: { text/plain: { schema: { type: string } } } } }
+  /mcp:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    post:
+      summary: Model Context Protocol (streamable HTTP, JSON-RPC 2.0)
+      description: "Tools: list_numbers, list_chats, read_chat, search_messages, send_text, send_media, react, schedule_send, list_scheduled, check_number, delivery_status, number_health."
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { jsonrpc: { type: string }, id: {}, method: { type: string }, params: { type: object } } }
+      responses:
+        "200": { $ref: "#/components/responses/Json" }
+        "202": { description: Notification accepted }
+  /openapi.yaml:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    get:
+      summary: This document (no token needed)
+      security: []
+      responses: { "200": { description: OpenAPI YAML, content: { application/yaml: { schema: { type: string } } } } }

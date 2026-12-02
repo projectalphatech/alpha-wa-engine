@@ -261,6 +261,7 @@ func (s *Session) work(ctx context.Context) {
 				s.lastSlow = now
 				s.checkUndelivered(s.wa.State(), now)
 				s.checkDeaf(s.wa.State(), now)
+				s.history.prune(now)
 				if err := s.snapshot(now); err != nil {
 					log.Printf("%s: snapshot: %v", s.c.name, err)
 				}

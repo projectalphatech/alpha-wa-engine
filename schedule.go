@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"net/http/httptest"
 	"strconv"
 	"sync/atomic"
 	"time"
@@ -239,9 +238,5 @@ func (sc *Schedule) set(id, at, nextAt int64, status, lastErr string) {
 }
 
 func replay(h http.Handler, path, body string) (int, []byte) {
-	req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	return rec.Code, rec.Body.Bytes()
+	return replayReq(h, http.MethodPost, path, []byte(body))
 }

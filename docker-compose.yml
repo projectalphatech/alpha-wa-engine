@@ -1,0 +1,14 @@
+# ALPHA_WA_ADMIN_TOKEN: 24+ characters, e.g. `openssl rand -hex 24` in a .env file next to this one.
+services:
+  engine:
+    image: ghcr.io/projectalphatech/alpha-wa-engine:latest
+    # image: ghcr.io/projectalphatech/alpha-wa-engine:latest-ffmpeg   # stickers, GIFs, voice notes
+    restart: unless-stopped
+    environment:
+      ALPHA_WA_ADMIN_TOKEN: ${ALPHA_WA_ADMIN_TOKEN:?set ALPHA_WA_ADMIN_TOKEN}
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - wa-data:/data
+volumes:
+  wa-data:

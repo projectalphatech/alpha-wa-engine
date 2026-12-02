@@ -66,6 +66,7 @@ type Server struct {
 	receipts     *Receipts // nil = /receipts returns an empty list
 	guard        *guard    // ban-risk limits; nil = off
 	sched        *Schedule // scheduled sends; nil = off
+	history      *History  // message history; nil = off
 }
 
 func (s *Server) routes() http.Handler {
@@ -85,6 +86,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /labels", s.labels)
 	mux.HandleFunc("POST /label", s.label)
 	mux.HandleFunc("GET /receipts", s.receiptsList)
+	mux.HandleFunc("GET /chats", s.chats)
+	mux.HandleFunc("GET /history", s.historyList)
 	mux.HandleFunc("POST /react", s.react)
 	mux.HandleFunc("POST /revoke", s.revoke)
 	mux.HandleFunc("POST /send-contact", s.sendContact)

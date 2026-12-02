@@ -132,6 +132,7 @@ func (m *Manager) routes(token string) http.Handler {
 	mux.HandleFunc("GET /sessions/{id}/webhooks", m.hooks)
 	mux.HandleFunc("PUT /sessions/{id}/webhooks", m.hooks)
 	mux.HandleFunc("GET /metrics", m.metrics)
+	mux.HandleFunc("POST /mcp", m.mcpHost("").serve)
 	mux.HandleFunc("/n/{id}/", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		x := m.get(id)
@@ -148,6 +149,11 @@ func (m *Manager) routes(token string) http.Handler {
 			serveDashboard(w)
 			return
 		}
+		if r.Method == http.MethodGet && r.URL.Path == "/openapi.yaml" {
+			w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
+			_, _ = w.Write(openapiYAML)
+			return
+		}
 		if token == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) != 1 {
 			writeJSON(w, 401, map[string]any{"error": "unauthorized"})
 			return
@@ -158,6 +164,9 @@ func (m *Manager) routes(token string) http.Handler {
 
 //go:embed dashboard/index.html
 var dashboardHTML []byte
+
+//go:embed openapi.yaml
+var openapiYAML []byte
 
 func serveDashboard(w http.ResponseWriter) {
 	h := w.Header()
