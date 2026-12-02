@@ -21,6 +21,24 @@ go build -o alpha-wa-engine .
 
 `alpha-wa-engine.service` is an example systemd unit for manager mode.
 
+## Verifying a release
+
+From the first release after v0.5.0, releases are signed keyless with [cosign](https://docs.sigstore.dev/) by the release workflow, and each one ships an SPDX SBOM (`alpha-wa-engine.spdx.json`). Images also carry a BuildKit SBOM and provenance.
+
+```sh
+ID='^https://github.com/projectalphatech/alpha-wa-engine/\.github/workflows/release\.yml@refs/tags/v'
+ISSUER=https://token.actions.githubusercontent.com
+
+# Binaries: check the signature on SHA256SUMS, then the files against it.
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp "$ID" --certificate-oidc-issuer "$ISSUER"
+sha256sum -c SHA256SUMS --ignore-missing
+
+# Images.
+cosign verify ghcr.io/projectalphatech/alpha-wa-engine:<version> \
+  --certificate-identity-regexp "$ID" --certificate-oidc-issuer "$ISSUER"
+```
+
 ## Linking a number
 
 - Manager: open `http://127.0.0.1:3100/dashboard`, paste the admin token and scan the QR (WhatsApp > Linked devices > Link a device). Over SSH: `ssh -L 3100:127.0.0.1:3100 your-server` first.
@@ -53,5 +71,5 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o alp
 ```
 
 - CI runs vet and tests on every push and PR, builds the Docker image and checks that it starts.
-- A `v*` tag builds release binaries and pushes the images. A tag with `-` (like `v0.5.0-rc.1`) is a pre-release and does not move `latest`.
+- A `v*` tag builds release binaries and pushes the images, signs both with cosign and attaches an SBOM. A tag with `-` (like `v0.5.0-rc.1`) is a pre-release and does not move `latest`.
 - README animations: edit and run `python docs/assets/make.py`.
