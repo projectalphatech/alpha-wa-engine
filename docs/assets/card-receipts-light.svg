@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Delivery + read receipts: Per message, with webhooks. Seen-no-reply vs never arrived">
+<style>@keyframes bl{0%,45%{opacity:0}55%,90%{opacity:1}100%{opacity:0}}#blue{animation:bl 3s infinite}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect x="1" y="1" width="438" height="148" rx="14" fill="#f6f8fa" stroke="#d0d7de"/>
+<g transform="translate(0 3)"><rect x="22" y="48" width="96" height="44" rx="10" fill="#d9fdd3"/>
+<rect x="34" y="62" width="50" height="6" rx="3" fill="#111b21" opacity=".6"/><rect x="34" y="74" width="34" height="6" rx="3" fill="#111b21" opacity=".6"/>
+<g fill="none" stroke="#8696a0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M92 76l3 3 6-7"/><path d="M97 79l0.5 .5 6-7"/></g><g id="blue"><g fill="none" stroke="#1d9bf0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M92 76l3 3 6-7"/><path d="M97 79l0.5 .5 6-7"/></g></g></g>
+<text x="146" y="62" font-size="19" font-weight="700" fill="#1f2328">Delivery + read receipts</text>
+<text x="146" y="90" font-size="14" fill="#59636e">Per message, with webhooks.</text>
+<text x="146" y="110" font-size="14" fill="#59636e">Seen-no-reply vs never arrived</text>
+</svg>

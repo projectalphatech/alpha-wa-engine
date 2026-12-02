@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Many numbers, one process: Live dashboard with QR linking, per-number API keys">
+<style>@keyframes up{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}.ph{animation:up 2.4s ease-in-out infinite}.p1{animation-delay:.3s}.p2{animation-delay:.6s}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect x="1" y="1" width="438" height="148" rx="14" fill="#161b22" stroke="#30363d"/>
+<g transform="translate(0 3)"><g class="ph p0"><rect x="28" y="40" width="40" height="66" rx="8" fill="#161b22" stroke="#30363d" stroke-width="2"/><circle cx="48" cy="96" r="3" fill="#25d366"/></g><g class="ph p1"><rect x="58" y="46" width="40" height="66" rx="8" fill="#161b22" stroke="#30363d" stroke-width="2"/><circle cx="78" cy="102" r="3" fill="#25d366"/></g><g class="ph p2"><rect x="88" y="52" width="40" height="66" rx="8" fill="#161b22" stroke="#25d366" stroke-width="2"/><circle cx="108" cy="108" r="3" fill="#25d366"/></g></g>
+<text x="146" y="62" font-size="19" font-weight="700" fill="#e6edf3">Many numbers, one process</text>
+<text x="146" y="90" font-size="14" fill="#8b949e">Live dashboard with QR linking,</text>
+<text x="146" y="110" font-size="14" fill="#8b949e">per-number API keys</text>
+</svg>

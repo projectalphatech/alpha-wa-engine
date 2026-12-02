@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="alpha-wa-engine: WhatsApp for AI agents. An agent reads a chat over MCP, replies, and the message is read.">
+<style>.a{animation-duration:10s;animation-iteration-count:infinite;animation-timing-function:ease-out;transform-box:fill-box}@keyframes m1{0%,3%{opacity:0;transform:translateY(10px)}6%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes c1{0%,12%{opacity:0;transform:translateY(10px)}15%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes ty{0%,19.9%{opacity:0}20%,33.9%{opacity:1}34%,100%{opacity:0}}@keyframes m2{0%,34%{opacity:0;transform:translateY(10px)}37%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes c2{0%,54%{opacity:0;transform:translateY(10px)}57%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes rd{0%,46%{opacity:0}48%,94%{opacity:1}100%{opacity:0}}@keyframes m3{0%,58%{opacity:0;transform:translateY(10px)}61%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes bar{0%,60%{transform:scaleX(.55)}66%,100%{transform:scaleX(1)}}@keyframes dot{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}#m1{animation-name:m1}#c1{animation-name:c1}#ty{animation-name:ty;opacity:0}#m2{animation-name:m2}#c2{animation-name:c2}#rd{animation-name:rd}#m3{animation-name:m3}#bar{animation-name:bar;transform-origin:left}.d{animation:dot 1s infinite;transform-box:fill-box}.d2{animation-delay:.15s}.d3{animation-delay:.3s}@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}#live{animation:pulse 2s infinite}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect width="1280" height="440" rx="16" fill="#0d1117"/>
+<circle cx="968" cy="220" r="200" fill="#25d36633"/>
+<g>
+  <rect x="64" y="70" width="190" height="30" rx="15" fill="#21262d" stroke="#30363d"/>
+  <circle id="live" cx="84" cy="85" r="5" fill="#25d366"/>
+  <text x="98" y="90" font-size="14" fill="#8b949e">open source · MIT · Go</text>
+  <text x="62" y="170" font-size="58" font-weight="700" fill="#e6edf3" letter-spacing="-1">alpha-wa-engine</text>
+  <text x="64" y="222" font-size="32" font-weight="600" fill="#e6edf3">WhatsApp for <tspan fill="#25d366">AI agents</tspan>.</text>
+  <text x="64" y="262" font-size="18" fill="#8b949e">One Go binary. Built-in MCP server and REST API,</text>
+  <text x="64" y="288" font-size="18" fill="#8b949e">with a ban guard that keeps your number alive.</text>
+  <rect x="64" y="318" width="74" height="30" rx="15" fill="#21262d" stroke="#30363d"/><text x="101.0" y="338" text-anchor="middle" font-size="14" fill="#e6edf3">MCP</text><rect x="148" y="318" width="150" height="30" rx="15" fill="#21262d" stroke="#30363d"/><text x="223.0" y="338" text-anchor="middle" font-size="14" fill="#e6edf3">REST + OpenAPI</text><rect x="308" y="318" width="128" height="30" rx="15" fill="#21262d" stroke="#30363d"/><text x="372.0" y="338" text-anchor="middle" font-size="14" fill="#e6edf3">Multi-number</text><rect x="446" y="318" width="90" height="30" rx="15" fill="#21262d" stroke="#30363d"/><text x="491.0" y="338" text-anchor="middle" font-size="14" fill="#e6edf3">Docker</text>
+</g>
+<g>
+  <rect x="740" y="40" width="456" height="360" rx="18" fill="#161b22" stroke="#30363d"/>
+  <circle cx="776" cy="78" r="16" fill="#25d366"/>
+  <text x="776" y="83" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">A</text>
+  <text x="802" y="74" font-size="15" font-weight="600" fill="#e6edf3">Shop agent</text>
+  <text x="802" y="92" font-size="12" fill="#8b949e">+1 555 0100 · via /mcp</text>
+  <line x1="740" y1="112" x2="1196" y2="112" stroke="#30363d"/>
+  <g id="m1" class="a"><rect x="764" y="128" width="252" height="40" rx="10" fill="#202c33" stroke="#30363d"/>
+    <text x="778" y="153" font-size="15" fill="#e9edef">Hi! Is order #1042 on the way?</text></g>
+  <g id="c1" class="a"><rect x="868" y="178" width="200" height="24" rx="12" fill="#21262d" stroke="#30363d"/><text x="968" y="194" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="12" fill="#8b949e">→ read_chat  ✓</text></g>
+  <g id="ty"><rect x="1100" y="212" width="72" height="34" rx="10" fill="#005c4b"/>
+    <circle class="d" cx="1120" cy="229" r="4" fill="#e9fdf4"/><circle class="d d2" cx="1136" cy="229" r="4" fill="#e9fdf4"/><circle class="d d3" cx="1152" cy="229" r="4" fill="#e9fdf4"/></g>
+  <g id="m2" class="a"><rect x="882" y="212" width="290" height="40" rx="10" fill="#005c4b"/>
+    <text x="896" y="237" font-size="15" fill="#e9fdf4">Yes, it ships today. Tracking below.</text>
+    <g fill="none" stroke="#8696a0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1150 236l3 3 6-7"/><path d="M1155 239l0.5 .5 6-7"/></g><g id="rd"><g fill="none" stroke="#53bdeb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1150 236l3 3 6-7"/><path d="M1155 239l0.5 .5 6-7"/></g></g></g>
+  <g id="c2" class="a"><rect x="868" y="262" width="200" height="24" rx="12" fill="#21262d" stroke="#30363d"/><text x="968" y="278" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="12" fill="#8b949e">→ send_text  ✓ read</text></g>
+  <g id="m3" class="a"><rect x="764" y="296" width="150" height="40" rx="10" fill="#202c33" stroke="#30363d"/>
+    <text x="778" y="321" font-size="15" fill="#e9edef">perfect, thanks!</text></g>
+  <text x="764" y="374" font-size="12" fill="#8b949e">ban guard</text>
+  <rect x="834" y="365" width="240" height="10" rx="5" fill="#21262d"/>
+  <rect id="bar" class="a" x="834" y="365" width="44" height="10" rx="5" fill="#25d366"/>
+  <text x="1084" y="374" font-size="12" fill="#8b949e">3 / 40 new chats</text>
+</g>
+</svg>

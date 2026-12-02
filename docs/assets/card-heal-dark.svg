@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Self-healing: Finds a deaf socket and reconnects. 0-100 health score per number">
+<style>@keyframes bt{0%{stroke-dashoffset:100}60%,100%{stroke-dashoffset:0}}#beat{stroke-dasharray:100;animation:bt 2.4s ease-in-out infinite}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect x="1" y="1" width="438" height="148" rx="14" fill="#161b22" stroke="#30363d"/>
+<g transform="translate(0 3)"><polyline points="18,74 44,74 54,52 66,98 78,44 88,74 122,74" fill="none" stroke="#30363d" stroke-width="3" stroke-linejoin="round"/>
+<polyline id="beat" points="18,74 44,74 54,52 66,98 78,44 88,74 122,74" fill="none" stroke="#25d366" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" pathLength="100"/></g>
+<text x="146" y="62" font-size="19" font-weight="700" fill="#e6edf3">Self-healing</text>
+<text x="146" y="90" font-size="14" fill="#8b949e">Finds a deaf socket and reconnects.</text>
+<text x="146" y="110" font-size="14" fill="#8b949e">0-100 health score per number</text>
+</svg>
