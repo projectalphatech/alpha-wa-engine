@@ -152,7 +152,7 @@ def arch(t):
 
 
 CARDS = [
-    ("guard", "Ban guard", "Daily new-chat cap, warm-up,", "send gaps, human typing"),
+    ("guard", "Ban guard", "Warm-up autopilot, spam check,", "ban warning, standby failover"),
     ("receipts", "Delivery + read receipts", "Per message, with webhooks.", "Seen-no-reply vs never arrived"),
     ("schedule", "Scheduled sends", "One-shot, daily or weekly.", "Survives restarts, obeys the guard"),
     ("mcp", "Built-in MCP server", "12 tools for Claude and other", "agents. No extra process"),

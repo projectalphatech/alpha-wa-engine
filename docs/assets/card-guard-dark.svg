@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Ban guard: Daily new-chat cap, warm-up, send gaps, human typing">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Ban guard: Warm-up autopilot, spam check, ban warning, standby failover">
 <style>@keyframes sw{0%,100%{transform:rotate(-38deg)}50%{transform:rotate(-12deg)}}#needle{transform-origin:70px 92px;transform:rotate(-20deg);animation:sw 3s ease-in-out infinite}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
 <rect x="1" y="1" width="438" height="148" rx="14" fill="#161b22" stroke="#30363d"/>
 <g transform="translate(0 3)"><path d="M30 92 A40 40 0 0 1 110 92" fill="none" stroke="#21262d" stroke-width="12" stroke-linecap="round"/>
@@ -6,6 +6,6 @@
 <g id="needle"><line x1="70" y1="92" x2="70" y2="58" stroke="#e6edf3" stroke-width="3" stroke-linecap="round"/></g>
 <circle cx="70" cy="92" r="6" fill="#e6edf3"/></g>
 <text x="146" y="62" font-size="19" font-weight="700" fill="#e6edf3">Ban guard</text>
-<text x="146" y="90" font-size="14" fill="#8b949e">Daily new-chat cap, warm-up,</text>
-<text x="146" y="110" font-size="14" fill="#8b949e">send gaps, human typing</text>
+<text x="146" y="90" font-size="14" fill="#8b949e">Warm-up autopilot, spam check,</text>
+<text x="146" y="110" font-size="14" fill="#8b949e">ban warning, standby failover</text>
 </svg>
