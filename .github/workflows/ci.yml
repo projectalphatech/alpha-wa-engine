@@ -29,8 +29,8 @@ jobs:
       - name: Build the image and check that it starts
         run: |
           docker buildx build --load -t engine:ci .
-          docker run -d --name e -p 127.0.0.1:3100:3100 -e ALPHA_WA_ADMIN_TOKEN=ci-token-ci-token-ci-token engine:ci
+          docker run -d --name engine -p 127.0.0.1:3100:3100 -e ALPHA_WA_ADMIN_TOKEN=ci-token-ci-token-ci-token engine:ci
           for i in $(seq 1 20); do curl -fs -H "Authorization: Bearer ci-token-ci-token-ci-token" http://127.0.0.1:3100/sessions && break; sleep 1; done
           curl -fs http://127.0.0.1:3100/openapi.yaml | head -1
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/sessions)" = 401
-          docker logs e
+          docker logs engine
