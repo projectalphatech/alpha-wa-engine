@@ -120,7 +120,7 @@ func (m *Manager) scoped(id string, w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, map[string]any{"error": "no such session: " + id})
 		return
 	}
-	http.StripPrefix("/n/"+id, x.s.routes).ServeHTTP(w, r)
+	http.StripPrefix("/n/"+id, m.handler(x)).ServeHTTP(w, r)
 }
 
 // scheduleSendsMedia peeks at a /schedule body and puts it back.

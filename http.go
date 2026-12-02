@@ -67,6 +67,7 @@ type Server struct {
 	guard        *guard    // ban-risk limits; nil = off
 	sched        *Schedule // scheduled sends; nil = off
 	history      *History  // message history; nil = off
+	callReply    string    // WHATSAPP_CALL_REPLY, which the spam check lets repeat
 }
 
 func (s *Server) routes() http.Handler {
@@ -208,6 +209,11 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 			chatID = *hit.JID
 		}
 	}
+	risk, blocked := s.riskCheck(chatID, body.Message)
+	if blocked {
+		writeJSON(w, 200, map[string]any{"success": false, "error": "risk_blocked", "risk": risk, "chatId": chatID})
+		return
+	}
 	if s.guarded(w, r, chatID) {
 		return
 	}
@@ -251,7 +257,11 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(s.chunkDelay)
 		}
 	}
-	writeJSON(w, 200, map[string]any{"success": true, "messageId": ids[len(ids)-1], "messageIds": ids, "chatId": chatID})
+	out := map[string]any{"success": true, "messageId": ids[len(ids)-1], "messageIds": ids, "chatId": chatID}
+	if len(risk) > 0 {
+		out["risk"] = risk
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) typing(w http.ResponseWriter, r *http.Request) {

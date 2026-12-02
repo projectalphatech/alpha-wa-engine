@@ -61,12 +61,22 @@ A 1:1 chat that arrives under a `@lid` id is merged with its phone id once a mes
 | `GET /sessions/{id}/qr` | current QR as PNG |
 | `GET /sessions/{id}/messages` | last 10 inbound messages |
 | `GET` / `PUT /sessions/{id}/webhooks` `{"urls":[...]}` | list or replace webhooks (up to 5); an entry is a URL or `{"url","events":[...]}` |
+| `PUT /sessions/{id}/standby` `{"standby"}` | set a standby number (below); `""` clears it |
 | `POST /sessions/{id}/keys` | make a per-number API key (below) |
 | `GET /sessions/{id}/keys`, `DELETE /sessions/{id}/keys/{prefix}` | list key prefixes, revoke one |
 | `POST /mcp` | MCP server (below) |
 | `GET /metrics` | Prometheus gauges per number: up, logged out, queue, health, disconnects, sent/delivered/read in 24 h, webhook queue |
 | `GET /dashboard` | live status page with QR linking. It loads without a token and shows nothing until you paste one |
 | `GET /openapi.yaml` | this API as OpenAPI 3 (no token) |
+
+## Standby failover
+
+With a standby set, while a number is logged out or temporarily banned, its sends (`/send`, `/send-media`, `/send-poll`, `/send-location`, `/send-contact`, through REST or MCP) go out from the standby. The response then has the header `X-Alpha-Failover: <standby>`.
+
+- The number's own opt-out and send rules run first. The standby then applies its own guard and rules.
+- One hop only. A standby of itself, an unknown number or a loop is refused.
+- A `failover` webhook and alert, at most every 30 minutes.
+- Scheduled sends wait for the number instead.
 
 ## Per-number API keys
 
@@ -107,7 +117,7 @@ claude mcp add --transport http whatsapp http://127.0.0.1:3100/mcp \
 
 ## Webhooks
 
-- Events: `messages.upsert`, `message.status`, `connection.update`, `qr.updated`, `session.logout`, `call`, sent as `{"event","instance","data","date_time"}`.
+- Events: `messages.upsert`, `message.status`, `connection.update`, `qr.updated`, `session.logout`, `call`, `ban.risk`, `failover`, sent as `{"event","instance","data","date_time"}`.
 - Filter per URL: `{"urls":[{"url":"https://x/hook","events":["messages.upsert","call"]}]}`. No `events` means every event. GET returns `urls` (strings) and `hooks` (with filters).
 - With `ALPHA_WA_WEBHOOK_SECRET`, each request has `X-Alpha-Signature: sha256=<HMAC of the body>`.
 - A failed delivery is retried after 1 s, 5 s, 30 s, 2 min and 10 min, then marked dead. Delivery can repeat or arrive out of order.

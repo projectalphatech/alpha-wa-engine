@@ -49,8 +49,9 @@ components:
       properties:
         success: { type: boolean }
         messageId: { type: string }
-        error: { type: string, description: "e.g. opted_out, rate_limited, not_connected, not_on_whatsapp" }
+        error: { type: string, description: "e.g. opted_out, rate_limited, risk_blocked, not_connected, not_on_whatsapp" }
         retryAfter: { type: integer, description: Seconds, with rate_limited }
+        risk: { type: array, items: { type: string }, description: "WHATSAPP_RISK reasons: same_text_many_chats, link_only_cold, shouting" }
     Message:
       type: object
       properties:
@@ -418,7 +419,7 @@ paths:
                       - type: object
                         properties:
                           url: { type: string, format: uri }
-                          events: { type: array, items: { type: string, enum: [messages.upsert, message.status, connection.update, qr.updated, session.logout, call] } }
+                          events: { type: array, items: { type: string, enum: [messages.upsert, message.status, connection.update, qr.updated, session.logout, call, ban.risk, failover] } }
       responses: { "200": { $ref: "#/components/responses/Json" } }
   /sessions/{id}/keys:
     servers: [{ url: "http://127.0.0.1:3100" }]
@@ -437,6 +438,17 @@ paths:
       - { name: key, in: path, required: true, schema: { type: string }, description: The key's prefix }
     delete:
       summary: Revoke a key
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /sessions/{id}/standby:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      summary: Set the standby number ("" removes it)
+      description: "While this number is logged out or temporarily banned, its sends (/send, /send-media, /send-poll, /send-location, /send-contact, MCP) go out from the standby, through the standby's own opt-out, ban guard and rules. Scheduled sends wait instead."
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [standby], properties: { standby: { type: string } } }
       responses: { "200": { $ref: "#/components/responses/Json" } }
   /metrics:
     servers: [{ url: "http://127.0.0.1:3100" }]

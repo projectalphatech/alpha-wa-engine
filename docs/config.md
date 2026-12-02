@@ -29,10 +29,25 @@ Off until set. Active limits show in `/health` `rules`.
 |---|---|
 | `WHATSAPP_NEW_CHATS_PER_DAY` | At most N people who never wrote to this number are messaged per day. Over it: `{"success":false,"error":"rate_limited","retryAfter":<s>}`. |
 | `WHATSAPP_WARMUP_START` (`YYYY-MM-DD`) | For 14 days the cap starts at 5 and rises daily up to N. Use for a newly linked number. |
+| `WHATSAPP_WARMUP_AUTO=1` | Warm-up autopilot: the same ramp without a date. It counts days from the first connected day and steps once per local day. A day with a ban signal (temporary ban this week, undelivered chats, ban warning) is used up without a step. A number linked before the autopilot counts as warm. `WHATSAPP_WARMUP_START` wins when both are set. |
 | `WHATSAPP_MIN_GAP_MS` | Minimum gap between sends to different chats. |
 | `WHATSAPP_HUMAN_TYPING=1` | Show typing for 1–5 s (by message length) before each `/send`. |
 
 Never limited: chats that wrote in the last 24 hours, groups, and `WHATSAPP_FOUNDER_IDS`.
+
+## Spam-risk check
+
+`WHATSAPP_RISK=warn|block` checks each `/send` to a chat that never wrote:
+
+- `same_text_many_chats`: the same text (20+ characters) went to `WHATSAPP_RISK_DUP` (default 5) different chats within an hour.
+- `link_only_cold`: little more than a link.
+- `shouting`: mostly capital letters.
+
+`warn` adds `"risk":[...]` to the response. `block` refuses with `{"success":false,"error":"risk_blocked","risk":[...]}`. Media captions, polls and contacts are not checked.
+
+## Ban warning
+
+Always on. When more than 25% of the last day's sends were undelivered (at least 30 sends, each older than 1 hour), or after a temporary ban, the number sends a `ban.risk` webhook and a `ban_risk` alert, at most once a day. The `alpha_wa_ban_risk` gauge shows it.
 
 ## Send rules
 
@@ -73,4 +88,4 @@ Each is off until its key is set. `/health` lists the active ones.
 |---|---|
 | `ALPHA_WA_ADMIN_TOKEN` | admin token, at least 24 characters (required in manager mode) |
 | `ALPHA_WA_WEBHOOK_SECRET` | HMAC-SHA256 key for `X-Alpha-Signature` |
-| `ALPHA_WA_HOME_URL` + `ALPHA_WA_HOME_CHAT` | a `/send` endpoint and chat for alerts: logout, temporary ban, stream replaced, disconnected over 5 minutes, more than 20 reconnects an hour, `undelivered`, `deaf`. One per number per type per 30 minutes |
+| `ALPHA_WA_HOME_URL` + `ALPHA_WA_HOME_CHAT` | a `/send` endpoint and chat for alerts: logout, temporary ban, stream replaced, disconnected over 5 minutes, more than 20 reconnects an hour, `undelivered`, `deaf`, `ban_risk`, `failover`. One per number per type per 30 minutes |

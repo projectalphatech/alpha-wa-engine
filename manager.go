@@ -31,7 +31,8 @@ type registration struct {
 	Session string            `json:"session"`
 	Mode    string            `json:"mode"`
 	Env     map[string]string `json:"env"`
-	Keys    []apiKey          `json:"keys,omitempty"` // set only through /sessions/{id}/keys
+	Keys    []apiKey          `json:"keys,omitempty"`    // set only through /sessions/{id}/keys
+	Standby string            `json:"standby,omitempty"` // set only through /sessions/{id}/standby
 }
 
 func (r registration) equal(o registration) bool {
@@ -137,6 +138,7 @@ func (m *Manager) routes(token string) http.Handler {
 	mux.HandleFunc("GET /sessions/{id}/keys", m.keys)
 	mux.HandleFunc("POST /sessions/{id}/keys", m.keys)
 	mux.HandleFunc("DELETE /sessions/{id}/keys/{key}", m.keys)
+	mux.HandleFunc("PUT /sessions/{id}/standby", m.setStandby)
 	mux.HandleFunc("/n/{id}/", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		x := m.get(id)
@@ -144,7 +146,7 @@ func (m *Manager) routes(token string) http.Handler {
 			writeJSON(w, 404, map[string]any{"error": "no such session: " + id})
 			return
 		}
-		http.StripPrefix("/n/"+id, x.s.routes).ServeHTTP(w, r)
+		http.StripPrefix("/n/"+id, m.handler(x)).ServeHTTP(w, r)
 	})
 	want := []byte("Bearer " + token)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -193,6 +195,9 @@ func (m *Manager) index(w http.ResponseWriter, r *http.Request) {
 	for _, id := range slices.Sorted(maps.Keys(m.list)) {
 		x := m.list[id]
 		row := map[string]any{"id": id, "session": x.reg.Session, "mode": x.reg.Mode, "state": "error", "error": x.err}
+		if x.reg.Standby != "" {
+			row["standby"] = x.reg.Standby
+		}
 		if s := x.s; s != nil {
 			delete(row, "error")
 			row["state"], row["queueLength"] = s.wa.State(), s.inbox.Len()
@@ -223,11 +228,11 @@ func (m *Manager) put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reg.Session = filepath.Clean(reg.Session)
-	reg.Keys = nil
+	reg.Keys, reg.Standby = nil, ""
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if old := m.list[id]; old != nil {
-		reg.Keys = old.reg.Keys
+		reg.Keys, reg.Standby = old.reg.Keys, old.reg.Standby // the shim re-PUTs without them
 	}
 	for other, x := range m.list {
 		if other != id && x.reg.Session == reg.Session {

@@ -57,7 +57,7 @@ type hook struct {
 }
 
 var hookEvents = map[string]bool{"messages.upsert": true, "message.status": true, "connection.update": true,
-	"qr.updated": true, "session.logout": true, "call": true}
+	"qr.updated": true, "session.logout": true, "call": true, "ban.risk": true, "failover": true}
 
 func (h hook) wants(event string) bool {
 	return len(h.Events) == 0 || slices.Contains(h.Events, event)
@@ -261,6 +261,8 @@ func (s *Session) work(ctx context.Context) {
 				s.lastSlow = now
 				s.checkUndelivered(s.wa.State(), now)
 				s.checkDeaf(s.wa.State(), now)
+				s.checkBanRisk(now)
+				s.advanceWarmup(s.wa.State(), now)
 				s.history.prune(now)
 				if err := s.snapshot(now); err != nil {
 					log.Printf("%s: snapshot: %v", s.c.name, err)

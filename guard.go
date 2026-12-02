@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -23,6 +24,9 @@ type guardCfg struct {
 	minGap   time.Duration // WHATSAPP_MIN_GAP_MS: wait between sends to different chats
 	typing   bool          // WHATSAPP_HUMAN_TYPING=1: typing for 1-5 s before /send
 	warmup   time.Time     // WHATSAPP_WARMUP_START (YYYY-MM-DD): cap ramps up over 14 days
+	auto     bool          // WHATSAPP_WARMUP_AUTO=1: ramp from the first connected day, pausing on ban signals
+	risk     string        // WHATSAPP_RISK=warn|block: spam-risk check on /send
+	riskDup  int           // WHATSAPP_RISK_DUP: same text to this many cold chats in an hour is spam (default 5)
 	founders []string
 }
 
@@ -30,10 +34,15 @@ func loadGuard(env getenv, founders []string) guardCfg {
 	g := guardCfg{perDay: max(0, envInt(env, "WHATSAPP_NEW_CHATS_PER_DAY", 0)), typing: envOn(env, "WHATSAPP_HUMAN_TYPING"),
 		minGap: time.Duration(max(0, envInt(env, "WHATSAPP_MIN_GAP_MS", 0))) * time.Millisecond, founders: founders}
 	g.warmup, _ = time.ParseInLocation("2006-01-02", strings.TrimSpace(env("WHATSAPP_WARMUP_START")), time.Local)
+	g.auto = g.warmup.IsZero() && envOn(env, "WHATSAPP_WARMUP_AUTO") // an explicit start date wins
+	if r := strings.TrimSpace(env("WHATSAPP_RISK")); r == "warn" || r == "block" {
+		g.risk = r
+	}
+	g.riskDup = max(2, envInt(env, "WHATSAPP_RISK_DUP", 5))
 	return g
 }
 
-func (g guardCfg) on() bool { return g.perDay > 0 || g.minGap > 0 || g.typing }
+func (g guardCfg) on() bool { return g.perDay > 0 || g.minGap > 0 || g.typing || g.risk != "" }
 
 // guard is nil when every limit is off.
 type guard struct {
@@ -43,13 +52,15 @@ type guard struct {
 	wrote    map[string]time.Time // bare user -> last message from them (chat id and phone twin)
 	lastChat string
 	lastAt   time.Time
+	rampDay  atomic.Int32                    // warm-up day with WHATSAPP_WARMUP_AUTO, kept in alpha_meta
+	texts    map[string]map[string]time.Time // spam check: normalized text -> bare user -> sent at
 }
 
 func newGuard(c guardCfg, journalPath string, receipts *Receipts) *guard {
 	if !c.on() {
 		return nil
 	}
-	g := &guard{guardCfg: c, receipts: receipts, wrote: map[string]time.Time{}}
+	g := &guard{guardCfg: c, receipts: receipts, wrote: map[string]time.Time{}, texts: map[string]map[string]time.Time{}}
 	journalTail(journalPath, func(chat, sender string, at time.Time) {
 		g.note(chat, at)
 		g.note(sender, at)
@@ -87,10 +98,13 @@ func (g *guard) exempt(chatID string, now time.Time) bool {
 
 // capFor is today's new-chat cap: perDay, or less during the warm-up.
 func (g *guard) capFor(now time.Time) int {
-	if g.warmup.IsZero() {
-		return g.perDay
+	day := int(g.rampDay.Load())
+	if !g.auto {
+		if g.warmup.IsZero() {
+			return g.perDay
+		}
+		day = int(now.Sub(g.warmup).Hours() / 24)
 	}
-	day := int(now.Sub(g.warmup).Hours() / 24)
 	if day < 0 || day >= warmupDays {
 		return g.perDay
 	}
@@ -163,6 +177,9 @@ func (s *Server) guardActive() []string {
 		}
 		if g.typing {
 			on = append(on, "human_typing")
+		}
+		if g.risk != "" {
+			on = append(on, "risk:"+g.risk)
 		}
 	}
 	return on
