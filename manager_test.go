@@ -222,3 +222,63 @@ func TestShimProxy(t *testing.T) {
 		t.Fatalf("health with engine down: %d %s", code, out)
 	}
 }
+
+func TestKeys(t *testing.T) {
+	data, a, b := t.TempDir(), t.TempDir(), t.TempDir()
+	m, err := NewManager(data, waLog.Noop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	ts := httptest.NewServer(m.routes(testToken))
+	defer ts.Close()
+	for id, dir := range map[string]string{"a": a, "b": b} {
+		if code, out := do(t, "PUT", ts.URL+"/sessions/"+id, testToken, regBody(dir)); code != 200 {
+			t.Fatalf("put %s: %d %s", id, code, out)
+		}
+	}
+	code, out := do(t, "POST", ts.URL+"/sessions/a/keys", testToken, "")
+	var made struct{ Key, Prefix string }
+	if code != 200 || json.Unmarshal([]byte(out), &made) != nil || !strings.HasPrefix(made.Key, "awk_") {
+		t.Fatalf("make key %d %s", code, out)
+	}
+	key := made.Key
+	for path, want := range map[string]int{
+		"/n/a/health": 200, "/n/b/health": 403, "/sessions": 403, "/sessions/a/keys": 403, "/metrics": 403,
+		"/n/a/../b/health": 403,
+	} {
+		if code, _ := do(t, "GET", ts.URL+path, key, ""); code != want && !(path == "/n/a/../b/health" && code == 404) {
+			t.Fatalf("key on %s = %d, want %d", path, code, want)
+		}
+	}
+	if code, _ := do(t, "POST", ts.URL+"/n/a/send-media", key, `{"chatId":"1@s.whatsapp.net","filePath":"/etc/passwd"}`); code != 403 {
+		t.Fatalf("send-media with a key = %d", code)
+	}
+	if code, _ := do(t, "POST", ts.URL+"/n/a/schedule", key, `{"at":"x","path":"/send-media","body":{}}`); code != 403 {
+		t.Fatalf("scheduled send-media with a key = %d", code)
+	}
+	if code, out := do(t, "POST", ts.URL+"/mcp", key, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_numbers","arguments":{}}}`); code != 200 ||
+		!strings.Contains(out, `\"number\":\"a\"`) || strings.Contains(out, `\"number\":\"b\"`) {
+		t.Fatalf("scoped mcp %d %s", code, out)
+	}
+	if _, out := do(t, "POST", ts.URL+"/mcp", key, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"number_health","arguments":{"number":"b"}}}`); !strings.Contains(out, "no such number") {
+		t.Fatalf("scoped mcp reached b: %s", out)
+	}
+	if _, out := do(t, "GET", ts.URL+"/sessions/a/keys", testToken, ""); strings.Contains(out, "hash") || !strings.Contains(out, made.Prefix) {
+		t.Fatalf("list keys %s", out)
+	}
+	// Re-registering (shim.js on restart) keeps the key; the key survives a manager restart.
+	do(t, "PUT", ts.URL+"/sessions/a", testToken, strings.Replace(regBody(a), `"bot"`, `"self-chat"`, 1))
+	if code, _ := do(t, "GET", ts.URL+"/n/a/health", key, ""); code != 200 {
+		t.Fatalf("key lost on re-register: %d", code)
+	}
+	if b, _ := os.ReadFile(filepath.Join(data, "sessions.json")); strings.Contains(string(b), key) {
+		t.Fatal("raw key stored")
+	}
+	if code, _ := do(t, "DELETE", ts.URL+"/sessions/a/keys/"+made.Prefix, testToken, ""); code != 200 {
+		t.Fatal("revoke")
+	}
+	if code, _ := do(t, "GET", ts.URL+"/n/a/health", key, ""); code != 401 {
+		t.Fatalf("revoked key = %d", code)
+	}
+}

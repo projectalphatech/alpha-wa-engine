@@ -65,9 +65,10 @@ type config struct {
 	chunkDelay     time.Duration
 	sendTimeout    time.Duration
 	labels         bool
-	linkPreview    bool   // WHATSAPP_LINK_PREVIEW=1: link cards on /send
-	rejectCalls    bool   // WHATSAPP_REJECT_CALLS=1
-	historyDays    int    // WHATSAPP_HISTORY_DAYS: message history kept for /chats, /history and /mcp; 0 = off
+	linkPreview    bool // WHATSAPP_LINK_PREVIEW=1: link cards on /send
+	rejectCalls    bool // WHATSAPP_REJECT_CALLS=1
+	historyDays    int  // WHATSAPP_HISTORY_DAYS: message history kept for /chats, /history and /mcp; 0 = off
+	transcribe     transcriber
 	callReply      string // WHATSAPP_CALL_REPLY: text sent after a rejected call
 	nora           noraCfg
 	guard          guardCfg
@@ -161,6 +162,8 @@ func buildConfig(c config, env getenv) config {
 	c.linkPreview = envOn(env, "WHATSAPP_LINK_PREVIEW")
 	c.rejectCalls = envOn(env, "WHATSAPP_REJECT_CALLS")
 	c.historyDays = envInt(env, "WHATSAPP_HISTORY_DAYS", 30)
+	c.transcribe = transcriber{url: env("WHATSAPP_TRANSCRIBE_URL"), key: env("WHATSAPP_TRANSCRIBE_KEY"),
+		model: envOr(env, "WHATSAPP_TRANSCRIBE_MODEL", "whisper-1")}
 	c.callReply = strings.TrimSpace(env("WHATSAPP_CALL_REPLY"))
 	c.nora = loadNora(env)
 	c.guard = loadGuard(env, c.nora.founders)
@@ -382,6 +385,14 @@ func onMessage(v *events.Message, c config, cli *whatsmeow.Client, wa *meow, inb
 			ev.Body = strings.TrimSpace(ev.Body + "\n[" + ev.MediaType + " could not be downloaded]")
 		} else {
 			ev.MediaURLs = append(ev.MediaURLs, path)
+			if ev.MediaType == "ptt" && c.transcribe.url != "" {
+				if text, err := c.transcribe.run(path); err != nil {
+					log.Printf("transcribe: %v", err) // the event goes on unchanged
+				} else if text != "" {
+					ev.Body = "[voice] " + text
+					ev.NativeMetadata["transcript"] = text
+				}
+			}
 		}
 	}
 	if err := inbox.Push(ev); err != nil {

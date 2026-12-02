@@ -8,7 +8,8 @@ info:
     Two ways to run it:
     - **Manager mode** (`--manager`, many numbers): number routes live under `/n/{number}/...`;
       the manager routes (`/sessions`, `/metrics`, `/mcp`) are at the root.
-      Every request needs `Authorization: Bearer <ALPHA_WA_ADMIN_TOKEN>`.
+      Every request needs `Authorization: Bearer <ALPHA_WA_ADMIN_TOKEN>`, or a per-number key
+      (`awk_...`, from `POST /sessions/{id}/keys`) for that number's routes and `/mcp`.
     - **Single mode** (one number): the number routes are at the root, on `127.0.0.1` only.
 
     Sends pass the ban guard (rate limits, warm-up), the opt-out list and any send rules.
@@ -418,6 +419,24 @@ paths:
                         properties:
                           url: { type: string, format: uri }
                           events: { type: array, items: { type: string, enum: [messages.upsert, message.status, connection.update, qr.updated, session.logout, call] } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /sessions/{id}/keys:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      summary: The number's API keys (prefix and creation time only)
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+    post:
+      summary: Make an API key for this number (shown once)
+      description: "The key opens /n/{id}/... and /mcp for this number only. It cannot use /send-media (filePath reads files on the host)."
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /sessions/{id}/keys/{key}:
+    servers: [{ url: "http://127.0.0.1:3100" }]
+    parameters:
+      - $ref: "#/components/parameters/id"
+      - { name: key, in: path, required: true, schema: { type: string }, description: The key's prefix }
+    delete:
+      summary: Revoke a key
       responses: { "200": { $ref: "#/components/responses/Json" } }
   /metrics:
     servers: [{ url: "http://127.0.0.1:3100" }]

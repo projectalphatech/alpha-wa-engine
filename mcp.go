@@ -23,6 +23,7 @@ import (
 type mcpHost struct {
 	numbers func() []map[string]any          // list_numbers rows; each has "number"
 	route   func(number string) http.Handler // nil when the number is unknown
+	noMedia bool                             // per-number key: send_media reads host files, so not allowed
 }
 
 type rpcReq struct {
@@ -117,6 +118,9 @@ func (a mcpArgs) chat(k string) string {
 
 // call runs one tool. The text is the route's JSON reply.
 func (h mcpHost) call(name string, a mcpArgs) (string, bool, bool) {
+	if name == "send_media" && h.noMedia {
+		return "send_media needs the admin token (filePath reads files on the engine host)", true, true
+	}
 	if name == "list_numbers" {
 		b, _ := json.Marshal(h.numbers())
 		return string(b), false, true
@@ -228,6 +232,7 @@ func replayReq(h http.Handler, method, path string, body []byte) (int, []byte) {
 // mcpHost for the manager. only != "" limits it to one number (a per-number key).
 func (m *Manager) mcpHost(only string) mcpHost {
 	return mcpHost{
+		noMedia: only != "",
 		numbers: func() []map[string]any {
 			m.mu.Lock()
 			defer m.mu.Unlock()

@@ -31,6 +31,7 @@ type registration struct {
 	Session string            `json:"session"`
 	Mode    string            `json:"mode"`
 	Env     map[string]string `json:"env"`
+	Keys    []apiKey          `json:"keys,omitempty"` // set only through /sessions/{id}/keys
 }
 
 func (r registration) equal(o registration) bool {
@@ -133,6 +134,9 @@ func (m *Manager) routes(token string) http.Handler {
 	mux.HandleFunc("PUT /sessions/{id}/webhooks", m.hooks)
 	mux.HandleFunc("GET /metrics", m.metrics)
 	mux.HandleFunc("POST /mcp", m.mcpHost("").serve)
+	mux.HandleFunc("GET /sessions/{id}/keys", m.keys)
+	mux.HandleFunc("POST /sessions/{id}/keys", m.keys)
+	mux.HandleFunc("DELETE /sessions/{id}/keys/{key}", m.keys)
 	mux.HandleFunc("/n/{id}/", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		x := m.get(id)
@@ -154,11 +158,15 @@ func (m *Manager) routes(token string) http.Handler {
 			_, _ = w.Write(openapiYAML)
 			return
 		}
-		if token == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) != 1 {
-			writeJSON(w, 401, map[string]any{"error": "unauthorized"})
+		if token != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) == 1 {
+			mux.ServeHTTP(w, r)
 			return
 		}
-		mux.ServeHTTP(w, r)
+		if id := m.keyOwner(r.Header.Get("Authorization")); id != "" {
+			m.scoped(id, w, r)
+			return
+		}
+		writeJSON(w, 401, map[string]any{"error": "unauthorized"})
 	})
 }
 
@@ -215,8 +223,12 @@ func (m *Manager) put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reg.Session = filepath.Clean(reg.Session)
+	reg.Keys = nil
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if old := m.list[id]; old != nil {
+		reg.Keys = old.reg.Keys
+	}
 	for other, x := range m.list {
 		if other != id && x.reg.Session == reg.Session {
 			// Two clients on one device kick each other off forever.
