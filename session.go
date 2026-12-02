@@ -40,6 +40,7 @@ type Session struct {
 	downAlerted bool
 	lastSlow    time.Time    // last once-a-minute check
 	lastInbound atomic.Int64 // unix time of the last message or receipt, for deaf detection
+	banRisk     atomic.Bool  // ban warning on (checkBanRisk)
 }
 
 // openStore opens the number's DB and client without connecting.
@@ -78,6 +79,9 @@ func openStore(c config, logger waLog.Logger) (*Session, error) {
 	if _, err := db.Exec(notifySchema); err != nil {
 		return fail("notify tables", err)
 	}
+	if _, err := db.Exec(metaSchema); err != nil {
+		return fail("meta table", err)
+	}
 	_, _ = db.Exec(`ALTER TABLE alpha_webhooks ADD COLUMN events TEXT NOT NULL DEFAULT ''`) // DBs from before filters
 	if s.wa.receipts, err = NewReceipts(db); err != nil {
 		return fail("receipts table", err)
@@ -91,10 +95,11 @@ func openStore(c config, logger waLog.Logger) (*Session, error) {
 	s.wa.history = s.history
 	s.rules = newRules(c.nora, c.journal, s.wa)
 	s.guard = newGuard(c.guard, c.journal, s.wa.receipts)
+	s.initWarmup(s.cli.Store.ID != nil)
 	srv := &Server{wa: s.wa, inbox: s.inbox, scriptHash: c.scriptHash, session: c.session, readReceipts: c.readReceipts,
 		maxLen: c.maxLen, chunkDelay: c.chunkDelay, linkPreview: c.linkPreview, sendTimeout: c.sendTimeout, start: time.Now(),
 		labelsOn: c.labels, labelsFile: filepath.Join(c.session, "labels.json"), rules: s.rules, receipts: s.wa.receipts,
-		guard: s.guard, sched: s.sched, history: s.history}
+		guard: s.guard, sched: s.sched, history: s.history, callReply: c.callReply}
 	s.routes = srv.routes()
 	return s, nil
 }

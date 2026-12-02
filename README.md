@@ -96,7 +96,7 @@ Checked against each project's own README and docs in December 2026. "–" means
 | Runtime | Go, one binary | Node | Node (+ Chromium for WEBJS) | Go | Go + Python |
 | Built-in MCP server | ✅ HTTP | – | – | ✅ HTTP | ✅ stdio |
 | Many numbers, one process | ✅ | ✅ | ✅ | ✅ | – |
-| Ban guard (new-chat cap, warm-up, gaps) | ✅ | – | – | – | – |
+| Ban guard (new-chat cap, warm-up autopilot, spam check, ban warning, standby failover) | ✅ | – | – | – | – |
 | Opt-out list enforced on every send | ✅ | – | – | – | – |
 | Message history with search API | ✅ | partial | – | partial | ✅ via MCP |
 | Delivery and read receipts | ✅ | ✅ | ✅ | ✅ | – |
@@ -116,7 +116,8 @@ Everything is off until you set it. The ones most people want:
 | Env | Does |
 |---|---|
 | `ALPHA_WA_ADMIN_TOKEN` | admin token for manager mode (24+ characters) |
-| `WHATSAPP_NEW_CHATS_PER_DAY`, `WHATSAPP_WARMUP_START` | ban guard: daily cap on new chats, 14-day warm-up |
+| `WHATSAPP_NEW_CHATS_PER_DAY`, `WHATSAPP_WARMUP_START` or `WHATSAPP_WARMUP_AUTO=1` | ban guard: daily cap on new chats, 14-day warm-up |
+| `WHATSAPP_RISK=warn\|block` | spam-risk check on sends to new chats |
 | `WHATSAPP_ALLOWED_USERS` | who the number answers in bot mode (`*` = everyone) |
 | `WHATSAPP_OPTOUT_FILE` | contacts who say stop are never messaged again |
 | `ALPHA_WA_WEBHOOK_SECRET` | sign webhooks |

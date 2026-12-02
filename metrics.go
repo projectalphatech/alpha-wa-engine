@@ -26,6 +26,7 @@ func (m *Manager) metrics(w http.ResponseWriter, r *http.Request) {
 		{"alpha_wa_read_24h", "of those, read"},
 		{"alpha_wa_webhooks_queued", "webhook and alert deliveries waiting"},
 		{"alpha_wa_webhooks_dead", "webhook and alert deliveries given up on"},
+		{"alpha_wa_ban_risk", "1 when a quarter of recent sends did not arrive, or after a temporary ban"},
 	}
 	vals := map[string][]string{}
 	now := time.Now()
@@ -44,7 +45,7 @@ func (m *Manager) metrics(w http.ResponseWriter, r *http.Request) {
 			"alpha_wa_queue_length": s.inbox.Len(), "alpha_wa_health": s.healthScore(now),
 			"alpha_wa_disconnects_24h": s.countSince("disconnected", 24*time.Hour),
 			"alpha_wa_sent_24h":        sent, "alpha_wa_delivered_24h": delivered, "alpha_wa_read_24h": read,
-			"alpha_wa_webhooks_queued": queued, "alpha_wa_webhooks_dead": dead,
+			"alpha_wa_webhooks_queued": queued, "alpha_wa_webhooks_dead": dead, "alpha_wa_ban_risk": b2i(s.banRisk.Load()),
 		} {
 			vals[name] = append(vals[name], fmt.Sprintf("%s{number=%q} %d\n", name, id, v))
 		}

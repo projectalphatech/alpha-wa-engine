@@ -259,7 +259,7 @@ func (m *Manager) mcpHost(only string) mcpHost {
 			if x == nil || x.s == nil {
 				return nil
 			}
-			return x.s.routes
+			return m.handler(x)
 		},
 	}
 }
