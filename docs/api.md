@@ -72,7 +72,7 @@ A 1:1 chat that arrives under a `@lid` id is merged with its phone id once a mes
 
 `POST /sessions/{id}/keys` returns a key `awk_...` once. Only its SHA-256 is stored, up to 20 per number.
 
-- A key opens `/n/{id}/...` and `POST /mcp` for that number only. Other numbers and the manager routes return 401.
+- A key opens `/n/{id}/...` and `POST /mcp` for that number only. Other numbers and the manager routes return 403; a revoked or unknown key gets 401.
 - A key can never call `/send-media` (directly or through `/schedule`), because its `filePath` reads files on the host. Use the admin token for media.
 
 Give a key to a client or a single agent; keep the admin token for yourself.
