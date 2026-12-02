@@ -1,0 +1,6 @@
+{
+  "name": "alpha-wa-engine-shim",
+  "private": true,
+  "description": "Lets Hermes start the Go engine through shim.js; no dependencies.",
+  "type": "module"
+}

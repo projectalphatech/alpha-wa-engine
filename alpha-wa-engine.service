@@ -1,0 +1,22 @@
+[Unit]
+Description=alpha-wa engine (WhatsApp, many numbers) on 127.0.0.1:3100
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+UMask=0077
+Environment=HOME=/home/ubuntu
+# ALPHA_WA_ADMIN_TOKEN, mode 0600, generated on the VPS. Each Hermes unit in manager mode loads it too.
+EnvironmentFile=/home/ubuntu/.hermes/alpha-wa-engine/admin.env
+# Optional, 0600, engine only (Hermes must not load it): ALPHA_WA_HOME_URL, ALPHA_WA_HOME_CHAT
+# (HQ alerts, off when unset) and ALPHA_WA_WEBHOOK_SECRET.
+EnvironmentFile=-/home/ubuntu/.hermes/alpha-wa-engine/notify.env
+ExecStart=/home/ubuntu/.hermes/apps/alpha-wa-engine/alpha-wa-engine --manager
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

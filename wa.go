@@ -1,0 +1,277 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/appstate"
+	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/types"
+	"go.mau.fi/whatsmeow/types/events"
+	"google.golang.org/protobuf/proto"
+)
+
+// meow adapts a whatsmeow client to the WA interface.
+type meow struct {
+	cli      *whatsmeow.Client
+	state    atomic.Value // string
+	sent     *idRing      // ids we sent, to drop their fromMe echoes
+	polls    sync.Map     // poll message id -> []string options, to name inbound votes
+	receipts *Receipts    // delivery/read tracking of what we sent; nil = off
+}
+
+func (m *meow) State() string {
+	if s, ok := m.state.Load().(string); ok {
+		return s
+	}
+	return "connecting"
+}
+
+func parseChat(id string) (types.JID, error) {
+	j, err := types.ParseJID(id)
+	if err != nil || j.User == "" {
+		return j, fmt.Errorf("bad chatId %q", id)
+	}
+	return j, nil
+}
+
+func (m *meow) send(ctx context.Context, chatID string, msg *waE2E.Message) (string, error) {
+	to, err := parseChat(chatID)
+	if err != nil {
+		return "", err
+	}
+	resp, err := m.cli.SendMessage(ctx, to, msg)
+	if err != nil {
+		return "", err
+	}
+	m.sent.Add(resp.ID)
+	m.receipts.Sent(resp.ID, chatID, time.Now())
+	return resp.ID, nil
+}
+
+func (m *meow) SendText(ctx context.Context, chatID, text, replyTo string) (string, error) {
+	msg := &waE2E.Message{Conversation: proto.String(text)}
+	if replyTo != "" {
+		to, err := parseChat(chatID)
+		if err != nil {
+			return "", err
+		}
+		msg = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{
+			Text:        proto.String(text),
+			ContextInfo: &waE2E.ContextInfo{StanzaID: proto.String(replyTo), Participant: proto.String(to.String())},
+		}}
+	}
+	return m.send(ctx, chatID, msg)
+}
+
+// SendLink sends text with a link card. The small inline thumbnail needs no upload.
+func (m *meow) SendLink(ctx context.Context, chatID, text, replyTo string, p LinkPreview) (string, error) {
+	et := &waE2E.ExtendedTextMessage{Text: proto.String(text), MatchedText: proto.String(p.URL),
+		Title: optStr(p.Title), Description: optStr(p.Description), JPEGThumbnail: p.Thumb,
+		PreviewType: waE2E.ExtendedTextMessage_NONE.Enum()}
+	if replyTo != "" {
+		to, err := parseChat(chatID)
+		if err != nil {
+			return "", err
+		}
+		et.ContextInfo = &waE2E.ContextInfo{StanzaID: proto.String(replyTo), Participant: proto.String(to.String())}
+	}
+	return m.send(ctx, chatID, &waE2E.Message{ExtendedTextMessage: et})
+}
+
+func optStr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return proto.String(s)
+}
+
+func (m *meow) SendMedia(ctx context.Context, chatID string, o OutMedia) (string, error) {
+	kind := map[string]whatsmeow.MediaType{"image": whatsmeow.MediaImage, "video": whatsmeow.MediaVideo,
+		"audio": whatsmeow.MediaAudio}[o.Kind]
+	if kind == "" {
+		kind = whatsmeow.MediaDocument
+	}
+	up, err := m.cli.Upload(ctx, o.Data, kind)
+	if err != nil {
+		return "", err
+	}
+	n := proto.Uint64(up.FileLength)
+	var msg *waE2E.Message
+	switch kind {
+	case whatsmeow.MediaImage:
+		msg = &waE2E.Message{ImageMessage: &waE2E.ImageMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
+			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, Caption: optStr(o.Caption)}}
+	case whatsmeow.MediaVideo:
+		msg = &waE2E.Message{VideoMessage: &waE2E.VideoMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
+			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, Caption: optStr(o.Caption),
+			GifPlayback: proto.Bool(o.GIF)}}
+	case whatsmeow.MediaAudio:
+		msg = &waE2E.Message{AudioMessage: &waE2E.AudioMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
+			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, PTT: proto.Bool(o.PTT),
+			Seconds: proto.Uint32(o.Seconds), Waveform: o.Waveform}}
+	default:
+		msg = &waE2E.Message{DocumentMessage: &waE2E.DocumentMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
+			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, Caption: optStr(o.Caption),
+			FileName: &o.FileName, Title: &o.FileName}}
+	}
+	return m.send(ctx, chatID, msg)
+}
+
+func (m *meow) SendPoll(ctx context.Context, chatID, question string, options []string, selectable int) (string, error) {
+	id, err := m.send(ctx, chatID, m.cli.BuildPollCreation(question, options, selectable))
+	if err == nil {
+		m.polls.Store(id, options)
+	}
+	return id, err
+}
+
+func (m *meow) SendLocation(ctx context.Context, chatID string, lat, lng float64, name, address string) (string, error) {
+	return m.send(ctx, chatID, &waE2E.Message{LocationMessage: &waE2E.LocationMessage{
+		DegreesLatitude: proto.Float64(lat), DegreesLongitude: proto.Float64(lng), Name: optStr(name), Address: optStr(address)}})
+}
+
+func (m *meow) Edit(ctx context.Context, chatID, messageID, text string) error {
+	to, err := parseChat(chatID)
+	if err != nil {
+		return err
+	}
+	_, err = m.cli.SendMessage(ctx, to, m.cli.BuildEdit(to, messageID, &waE2E.Message{Conversation: proto.String(text)}))
+	return err
+}
+
+func (m *meow) GroupInfo(ctx context.Context, chatID string) (string, []string, error) {
+	j, err := parseChat(chatID)
+	if err != nil {
+		return "", nil, err
+	}
+	g, err := m.cli.GetGroupInfo(ctx, j)
+	if err != nil {
+		return "", nil, err
+	}
+	ids := []string{}
+	for _, p := range g.Participants {
+		ids = append(ids, p.JID.String())
+	}
+	return g.Name, ids, nil
+}
+
+func (m *meow) CreateLabel(ctx context.Context, id, name string, color int32) error {
+	return m.cli.SendAppState(ctx, appstate.BuildLabelEdit(id, name, color, false))
+}
+
+func (m *meow) LabelChat(ctx context.Context, chatID, labelID string, on bool) error {
+	j, err := parseChat(chatID)
+	if err != nil {
+		return err
+	}
+	return m.cli.SendAppState(ctx, appstate.BuildLabelChat(j, labelID, on))
+}
+
+// pollVote decrypts an inbound vote and maps the option hashes back to names for polls this
+// engine sent. ponytail: the id->options map is in memory; votes on polls sent before a restart
+// come back as hex hashes.
+func (m *meow) pollVote(ctx context.Context, v *events.Message) (pollID string, selected []string, err error) {
+	vote, err := m.cli.DecryptPollVote(ctx, v)
+	if err != nil {
+		return "", nil, err
+	}
+	pollID = v.Message.GetPollUpdateMessage().GetPollCreationMessageKey().GetID()
+	names := map[string]string{}
+	if opts, ok := m.polls.Load(pollID); ok {
+		for _, o := range opts.([]string) {
+			h := sha256.Sum256([]byte(o))
+			names[string(h[:])] = o
+		}
+	}
+	for _, h := range vote.GetSelectedOptions() {
+		if n, ok := names[string(h)]; ok {
+			selected = append(selected, n)
+		} else {
+			selected = append(selected, hex.EncodeToString(h))
+		}
+	}
+	return pollID, selected, nil
+}
+
+func (m *meow) Typing(ctx context.Context, chatID string) error {
+	to, err := parseChat(chatID)
+	if err != nil {
+		return err
+	}
+	return m.cli.SendChatPresence(ctx, to, types.ChatPresenceComposing, types.ChatPresenceMediaText)
+}
+
+func (m *meow) MarkRead(ctx context.Context, k ReceiptKey) error {
+	chat, err := parseChat(k.RemoteJid)
+	if err != nil {
+		return err
+	}
+	sender := chat
+	if k.Participant != "" {
+		if p, err := parseChat(k.Participant); err == nil {
+			sender = p
+		}
+	}
+	return m.cli.MarkRead(ctx, []types.MessageID{k.ID}, time.Now(), chat, sender)
+}
+
+func (m *meow) OnWhatsApp(ctx context.Context, phones []string) (map[string]OnWA, error) {
+	q := make([]string, len(phones))
+	for i, p := range phones {
+		q[i] = "+" + p
+	}
+	res, err := m.cli.IsOnWhatsApp(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]OnWA{}
+	for _, r := range res {
+		num := digits(r.Query)
+		o := OnWA{Exists: r.IsIn}
+		if !r.JID.IsEmpty() {
+			s := r.JID.String()
+			o.JID = &s
+		}
+		out[num] = o
+	}
+	return out, nil
+}
+
+// idRing is a small bounded set of recent message ids (outbound_ids.js in the Node bridge).
+type idRing struct {
+	ch  chan string
+	set map[string]bool
+	mu  chan struct{}
+}
+
+func newIDRing(n int) *idRing {
+	return &idRing{ch: make(chan string, n), set: map[string]bool{}, mu: make(chan struct{}, 1)}
+}
+
+func (r *idRing) Add(id string) {
+	r.mu <- struct{}{}
+	defer func() { <-r.mu }()
+	if len(r.ch) == cap(r.ch) {
+		delete(r.set, <-r.ch)
+	}
+	r.ch <- id
+	r.set[id] = true
+}
+
+func (r *idRing) Has(id string) bool {
+	r.mu <- struct{}{}
+	defer func() { <-r.mu }()
+	return r.set[id]
+}
+
+func bareUser(id string) string {
+	return strings.SplitN(normalizeID(id), "@", 2)[0]
+}

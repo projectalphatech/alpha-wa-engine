@@ -1,0 +1,9 @@
+/alpha-wa-engine
+/alpha-wa-engine-*
+*.exe
+session/
+*.db
+*.db-wal
+*.db-shm
+.env
+*.env

@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./
+      - run: go test ./ -count=1
+      # Pure-Go SQLite (modernc), so no cgo.
+      - run: |
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w" -o alpha-wa-engine-linux-$arch .
+          done
+      - name: Release (main only)
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          gh release create "$tag" alpha-wa-engine-linux-amd64 alpha-wa-engine-linux-arm64 --title "$tag" --notes "Build of ${GITHUB_SHA}" --target "$GITHUB_SHA"

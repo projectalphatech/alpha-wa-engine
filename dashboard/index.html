@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>alpha-wa engine</title>
+<style>
+:root { color-scheme: dark; --bg: #050508; --card: #091224; --blue: #1473ff; --ink: #f7faff; --muted: #aab7cc; --warn: #f59e0b; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+h1 { font-size: 20px; }
+h2 { font-size: 16px; margin: 0 0 8px; overflow-wrap: anywhere; }
+#status { color: var(--muted); }
+#numbers { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+article { background: var(--card); border-radius: 12px; padding: 16px; border-top: 3px solid var(--warn); }
+article.connected { border-top-color: var(--blue); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+input, button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid #3d9bff; background: var(--bg); color: var(--ink); }
+button { background: var(--blue); border-color: var(--blue); cursor: pointer; margin-top: 12px; }
+button:disabled { opacity: .5; }
+img { display: block; width: 100%; max-width: 256px; margin: 12px auto 0; background: #fff; }
+ul { list-style: none; margin: 12px 0 0; padding: 0; }
+li { border-top: 1px solid #1c2a45; padding: 8px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+small { color: var(--muted); }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+<h1>Project Alpha · alpha-wa engine</h1>
+<form id="login" hidden>
+  <label for="token">Admin token</label>
+  <input id="token" type="password" autocomplete="off" required>
+  <button>Open</button>
+</form>
+<p id="status" role="status"></p>
+<div id="numbers"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let token = sessionStorage.getItem('alphaWaToken') || '';
+const cards = new Map(); // id -> card
+
+async function api(path, method = 'GET') {
+  const res = await fetch(path, {
+    method, headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(30000),
+  });
+  if (res.status === 401) {
+    token = '';
+    sessionStorage.removeItem('alphaWaToken');
+    throw new Error('Wrong or missing token.');
+  }
+  return res;
+}
+
+function ago(unix) {
+  const s = Math.max(0, Math.floor(Date.now() / 1000 - unix));
+  if (s < 60) return s + ' s';
+  if (s < 3600) return Math.floor(s / 60) + ' min';
+  if (s < 86400) return Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min';
+  return Math.floor(s / 86400) + ' d ' + Math.floor(s % 86400 / 3600) + ' h';
+}
+
+function newCard(id) {
+  const el = document.createElement('article');
+  const h = document.createElement('h2');
+  h.textContent = id;
+  const dl = document.createElement('dl');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Show link QR';
+  const note = document.createElement('p');
+  const img = document.createElement('img');
+  img.alt = 'WhatsApp link QR for ' + id;
+  img.hidden = true;
+  const card = { el, dl, button, note, img, linking: false };
+  button.onclick = async () => {
+    button.disabled = true;
+    note.textContent = 'Asking WhatsApp for a QR…';
+    try {
+      const res = await api('/sessions/' + encodeURIComponent(id) + '/pair', 'POST');
+      if (!res.ok) throw new Error((await res.json()).error);
+      card.linking = true;
+      note.textContent = 'WhatsApp > Linked devices > Link a device';
+      await refreshQR(id, card);
+    } catch (e) {
+      note.textContent = 'Linking failed: ' + e.message;
+    }
+    button.disabled = false;
+  };
+  const list = document.createElement('ul');
+  card.list = list;
+  el.append(h, dl, button, note, img, list);
+  $('numbers').append(el);
+  return card;
+}
+
+function hideQR(card) {
+  card.linking = false;
+  card.img.hidden = true;
+  if (card.img.src) URL.revokeObjectURL(card.img.src);
+  card.img.removeAttribute('src');
+}
+
+async function refreshQR(id, card) {
+  const res = await api('/sessions/' + encodeURIComponent(id) + '/qr');
+  if (!res.ok) { // expired or already scanned
+    hideQR(card);
+    card.note.textContent = '';
+    return;
+  }
+  const url = URL.createObjectURL(await res.blob());
+  if (card.img.src) URL.revokeObjectURL(card.img.src);
+  card.img.src = url;
+  card.img.hidden = false;
+}
+
+async function refreshMessages(id, card) {
+  const res = await api('/sessions/' + encodeURIComponent(id) + '/messages');
+  if (!res.ok) return;
+  card.list.replaceChildren(...(await res.json()).map((m) => {
+    const li = document.createElement('li');
+    const head = document.createElement('small');
+    const body = document.createElement('div');
+    head.textContent = m.from + ' · ' + new Date(m.at).toLocaleString();
+    body.dir = 'auto'; // Arabic reads right to left
+    body.textContent = m.body || '[' + (m.media || 'message') + ']';
+    li.append(head, body);
+    return li;
+  }));
+}
+
+function render(card, row) {
+  const rows = [
+    ['State', row.state],
+    ['Number', row.jid ? row.jid.split(/[:@]/)[0] : 'not linked'],
+    ['Connected for', row.connectedSince ? ago(row.connectedSince) : '-'],
+    ['Queue', row.queueLength ?? '-'],
+    ['Health', row.health ?? '-'],
+    ['Disconnects, 24 h', row.disconnects24h ?? '-'],
+    ['Last message', row.lastMessageAt ? ago(row.lastMessageAt) + ' ago' : 'none recorded'],
+  ];
+  if (row.error) rows.push(['Error', row.error]);
+  card.dl.replaceChildren(...rows.flatMap(([k, v]) => {
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = k;
+    dd.textContent = v;
+    return [dt, dd];
+  }));
+  card.el.className = row.state;
+  card.button.hidden = row.state !== 'logged_out';
+  if (row.state !== 'logged_out') {
+    hideQR(card);
+    card.note.textContent = '';
+  }
+}
+
+function showLogin(message) {
+  cards.forEach(hideQR);
+  cards.clear();
+  $('numbers').replaceChildren();
+  $('login').hidden = false;
+  $('status').textContent = message;
+}
+
+async function tick() {
+  if (!token) { $('login').hidden = false; return; }
+  $('login').hidden = true;
+  try {
+    const res = await api('/sessions');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const rows = await res.json();
+    for (const row of rows) {
+      if (!cards.has(row.id)) cards.set(row.id, newCard(row.id));
+      const card = cards.get(row.id);
+      render(card, row);
+      if (card.linking) await refreshQR(row.id, card);
+      if (row.state !== 'error') await refreshMessages(row.id, card);
+    }
+    for (const [id, card] of cards) {
+      if (rows.some((r) => r.id === id)) continue;
+      hideQR(card);
+      card.el.remove();
+      cards.delete(id);
+    }
+    $('status').textContent = (rows.length ? 'Numbers: ' + rows.length : 'No numbers registered') +
+      ' · updated ' + new Date().toLocaleTimeString();
+  } catch (e) {
+    if (!token) showLogin(e.message);
+    else $('status').textContent = 'Engine unreachable. Data below is stale.';
+  }
+}
+
+let timer;
+// One loop, so a slow request never overlaps the next one.
+async function loop() {
+  clearTimeout(timer);
+  await tick();
+  timer = setTimeout(loop, 5000);
+}
+
+$('login').onsubmit = (e) => {
+  e.preventDefault();
+  token = $('token').value.trim();
+  $('token').value = '';
+  sessionStorage.setItem('alphaWaToken', token);
+  loop();
+};
+
+loop();
+</script>
+</body>
+</html>
