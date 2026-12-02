@@ -63,7 +63,7 @@ Giving an agent or a client one number only? Make a [per-number key](docs/api.md
 
 <table>
 <tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-guard-dark.svg"><img src="docs/assets/card-guard-light.svg" alt="Ban guard: daily new-chat cap, warm-up, send gaps, human typing" width="100%"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-guard-dark.svg"><img src="docs/assets/card-guard-light.svg" alt="Ban guard: warm-up autopilot, spam check, ban warning, standby failover" width="100%"></picture></td>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-mcp-dark.svg"><img src="docs/assets/card-mcp-light.svg" alt="Built-in MCP server: 12 tools for Claude and other agents" width="100%"></picture></td>
 </tr>
 <tr>
