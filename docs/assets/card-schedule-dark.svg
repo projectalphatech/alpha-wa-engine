@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Scheduled sends: One-shot, daily or weekly. Survives restarts, obeys the guard">
+<style>@keyframes spin{to{transform:rotate(360deg)}}#hand{transform-origin:70px 72px;animation:spin 4s linear infinite}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect x="1" y="1" width="438" height="148" rx="14" fill="#161b22" stroke="#30363d"/>
+<g transform="translate(0 3)"><circle cx="70" cy="72" r="38" fill="none" stroke="#30363d" stroke-width="4"/>
+<circle cx="70" cy="72" r="38" fill="none" stroke="#25d366" stroke-width="4" stroke-dasharray="60 300" stroke-linecap="round" transform="rotate(-90 70 72)"/>
+<line x1="70" y1="72" x2="70" y2="50" stroke="#e6edf3" stroke-width="3" stroke-linecap="round"/>
+<g id="hand"><line x1="70" y1="72" x2="90" y2="72" stroke="#25d366" stroke-width="3" stroke-linecap="round"/></g>
+<circle cx="70" cy="72" r="4" fill="#e6edf3"/></g>
+<text x="146" y="62" font-size="19" font-weight="700" fill="#e6edf3">Scheduled sends</text>
+<text x="146" y="90" font-size="14" fill="#8b949e">One-shot, daily or weekly.</text>
+<text x="146" y="110" font-size="14" fill="#8b949e">Survives restarts, obeys the guard</text>
+</svg>

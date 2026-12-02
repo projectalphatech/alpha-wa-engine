@@ -1,197 +1,153 @@
-# alpha-wa-engine
+<div align="center">
 
-A WhatsApp engine in one Go binary, built on [whatsmeow](https://github.com/tulir/whatsmeow). It links to a normal WhatsApp account as a linked device and exposes a small local HTTP API to read and send messages.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+  <img src="docs/assets/hero-light.svg" alt="alpha-wa-engine: WhatsApp for AI agents. One Go binary with a built-in MCP server, REST API and ban guard." width="100%">
+</picture>
 
-It was built to replace a Node/Baileys bridge under [Hermes](https://github.com/NousResearch/hermes-agent) without changing Hermes. It also runs on its own, and can serve many numbers from one process.
+[![CI](https://github.com/projectalphatech/alpha-wa-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/projectalphatech/alpha-wa-engine/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/projectalphatech/alpha-wa-engine?include_prereleases&sort=semver)](https://github.com/projectalphatech/alpha-wa-engine/releases)
+[![Go](https://img.shields.io/github/go-mod/go-version/projectalphatech/alpha-wa-engine)](go.mod)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-25d366)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/projectalphatech/alpha-wa-engine?style=flat)](https://github.com/projectalphatech/alpha-wa-engine/stargazers)
 
-What it adds over a plain bridge:
+**Give your AI agent a WhatsApp number in one command.**<br>
+A single Go binary that links to WhatsApp as a device and gives agents an MCP server, apps a REST API,<br>
+and your number a ban guard so it stays alive.
 
-- **Durable inbox.** Inbound messages are kept in SQLite until a client takes them, so a crash loses nothing.
-- **Delivery and read tracking.** Delivered, read and played times per sent message, with a webhook per change.
-- **Ban-risk guard.** Daily cap on new chats, warm-up for new numbers, a gap between sends, and human-like typing.
-- **Self-healing.** Detects a connection that sends but no longer receives, and reconnects. A 0–100 health score per number. Nightly database snapshots.
-- **Link cards.** Links go out with a preview card (title, description, thumbnail).
-- **Voice notes with waveforms.** Audio is sent as an ogg/opus voice note with its length and a 64-bar waveform.
-- **Many numbers, one process.** A manager API and a live dashboard with QR linking.
-- **Webhooks and alerts.** Signed webhooks with retries; optional alerts to a chat when a number is logged out, banned or down.
+[Quick start](#quick-start) · [Claude + MCP](#use-it-from-claude) · [Features](#features) · [Compare](#how-it-compares) · [API](docs/api.md) · [Config](docs/config.md) · [FAQ](#faq)
 
-No cgo: SQLite is `modernc.org/sqlite`, so it cross-compiles anywhere Go does.
-
-> **Use at your own risk.** This is an unofficial client. WhatsApp can ban numbers that send spam or bulk messages. Use it only with people who expect your messages, and keep the ban guard on.
+</div>
 
 ## Quick start
 
-Needs Go 1.26+ (see `go.mod`). `ffmpeg` on the `PATH` is optional; it gives voice notes their length and waveform.
-
 ```sh
-git clone https://github.com/projectalphatech/alpha-wa-engine
-cd alpha-wa-engine
-go build -o alpha-wa-engine .
+export TOKEN=$(openssl rand -hex 24) AUTH="Authorization: Bearer $TOKEN"
+docker run -d -p 127.0.0.1:3100:3100 -v wa:/data -e ALPHA_WA_ADMIN_TOKEN=$TOKEN \
+  ghcr.io/projectalphatech/alpha-wa-engine
 
-# 1. Link your number: scan the QR in WhatsApp > Linked devices > Link a device.
-./alpha-wa-engine --pair-only --session ./session
-#    Or get an 8-digit code instead of a QR (digits with country code):
-./alpha-wa-engine --pair-only --session ./session --pairing-phone 15551234567
+# Register a number, then open http://127.0.0.1:3100/dashboard, paste the token and scan the QR.
+curl -sX PUT localhost:3100/sessions/shop -H "$AUTH" -d '{"session":"/data/shop","mode":"bot"}'
 
-# 2. Run it.
-WHATSAPP_ALLOWED_USERS='*' ./alpha-wa-engine --mode bot --port 3099 --session ./session
-
-# 3. Read and send.
-curl -s 127.0.0.1:3099/messages
-curl -s -XPOST 127.0.0.1:3099/send -H 'content-type: application/json' \
-  -d '{"chatId":"15557654321@s.whatsapp.net","message":"hello"}'
+# Send.
+curl -s localhost:3100/n/shop/send -H "$AUTH" \
+  -d '{"chatId":"15557654321@s.whatsapp.net","message":"Your order ships today"}'
 ```
 
-The API listens on `127.0.0.1` only. Put it behind your own auth if you expose it.
+<img src="docs/assets/demo-quickstart.svg" alt="Terminal: start the image, register a number, send a message and read its delivery receipt." width="100%">
 
-The login lives in `<session>/engine.db`. Anyone with that file can use the number: keep it private.
+No Docker? Grab a binary from [releases](https://github.com/projectalphatech/alpha-wa-engine/releases) and run `./alpha-wa-engine --manager`. More in [operations](docs/operations.md).
 
-## HTTP API (one number)
+## Use it from Claude
 
-| Request | Does |
-|---|---|
-| `GET /health` | state, jid, queue length, active rules (`"engine":"alpha-wa-go"`) |
-| `GET /messages` | hand out queued inbound messages (they leave the queue) |
-| `POST /requeue` | put messages back in the queue |
-| `POST /send` `{"chatId","message","replyTo"?,"requireExists"?}` | send text; long text is split into chunks |
-| `POST /send-media` `{"chatId","filePath","caption"?,"ptt"?}` | image, video, document, audio or voice note |
-| `POST /edit`, `/send-poll`, `/send-location` | edit a sent message, send a poll, send a location |
-| `POST /typing`, `/read` | typing indicator, read receipts |
-| `POST /onwhatsapp` | check numbers |
-| `GET /chat/:id` | chat info |
-| `GET /labels`, `POST /label` | WhatsApp Business labels (needs `WHATSAPP_LABELS=1`) |
-| `GET /receipts?chat=&limit=50` | sent messages with delivered/read/played times |
-
-Inbound message types: text, image, video or gif, audio and voice note, document, sticker, location, contacts, reactions, polls and poll votes. Quotes, mentions and click-to-WhatsApp ad context (`adContext`) are included.
-
-### Flags and env
-
-Flags: `--port` (default 3000, manager 3100), `--session`, `--mode bot|self-chat` (or `WHATSAPP_MODE`), `--pair-only`, `--pairing-phone`, `--manager`, `--data` (manager folder).
-
-| Env | Meaning |
-|---|---|
-| `WHATSAPP_ALLOWED_USERS` | comma list of numbers allowed to talk to it, or `*`. Unset = nobody |
-| `WHATSAPP_DM_POLICY=pairing`, `WHATSAPP_IGNORE_IDS` | DM policy, ids to ignore |
-| `WHATSAPP_FORWARD_OWNER_MESSAGES` | also pass on messages you send from the phone |
-| `WHATSAPP_SEND_READ_RECEIPTS` | mark inbound messages read |
-| `WHATSAPP_MAX_MSG_AGE_SEC` | drop older messages after a reconnect |
-| `WHATSAPP_MAX_MESSAGE_LENGTH`, `WHATSAPP_CHUNK_DELAY_MS`, `WHATSAPP_SEND_TIMEOUT_MS` | chunking and timeouts |
-| `WHATSAPP_INBOUND_JOURNAL` | JSONL journal of inbound messages; default `<session>/../inbound-journal.jsonl` |
-
-## Manager mode (many numbers, one process)
+The engine is an MCP server. Add it once and Claude (or any MCP client) can read, search and send WhatsApp:
 
 ```sh
-export ALPHA_WA_ADMIN_TOKEN=$(openssl rand -hex 24)   # at least 24 characters
-./alpha-wa-engine --manager                           # serves 127.0.0.1:3100
+claude mcp add --transport http whatsapp http://127.0.0.1:3100/mcp --header "$AUTH"
 ```
 
-Every request needs `Authorization: Bearer $ALPHA_WA_ADMIN_TOKEN`.
+<img src="docs/assets/demo-mcp.svg" alt="Terminal: Claude searches WhatsApp for an order question, reads the chat, replies and schedules a reminder." width="100%">
 
-| Request | Does |
+12 tools: `list_numbers`, `list_chats`, `read_chat`, `search_messages`, `send_text`, `send_media`, `react`, `schedule_send`, `list_scheduled`, `check_number`, `delivery_status`, `number_health`. Every send goes through the same opt-out, ban guard and send rules as the REST API, so an agent can't spam its way into a ban.
+
+Giving an agent or a client one number only? Make a [per-number key](docs/api.md#per-number-api-keys) instead of sharing the admin token.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/arch-dark.svg">
+  <img src="docs/assets/arch-light.svg" alt="Agents call /mcp and apps call REST. The engine applies opt-out, ban guard and send rules, keeps SQLite state, talks to WhatsApp as a linked device and posts signed webhooks." width="100%">
+</picture>
+
+## Features
+
+<table>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-guard-dark.svg"><img src="docs/assets/card-guard-light.svg" alt="Ban guard: daily new-chat cap, warm-up, send gaps, human typing" width="100%"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-mcp-dark.svg"><img src="docs/assets/card-mcp-light.svg" alt="Built-in MCP server: 12 tools for Claude and other agents" width="100%"></picture></td>
+</tr>
+<tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-receipts-dark.svg"><img src="docs/assets/card-receipts-light.svg" alt="Delivery and read receipts per message, with webhooks" width="100%"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-schedule-dark.svg"><img src="docs/assets/card-schedule-light.svg" alt="Scheduled sends: one-shot, daily or weekly, survive restarts" width="100%"></picture></td>
+</tr>
+<tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-heal-dark.svg"><img src="docs/assets/card-heal-light.svg" alt="Self-healing: finds a deaf socket and reconnects; health score per number" width="100%"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-multi-dark.svg"><img src="docs/assets/card-multi-light.svg" alt="Many numbers in one process, live dashboard with QR linking, per-number API keys" width="100%"></picture></td>
+</tr>
+</table>
+
+And the basics, done properly:
+
+- **Durable inbox.** Inbound messages stay in SQLite until a client takes them, so a crash loses nothing.
+- **Message history and search** for every chat, kept 30 days by default.
+- **Every message type** in and out: text, media, voice notes with waveforms, stickers, polls, locations, contacts, reactions, edits, deletes.
+- **Signed webhooks** (HMAC-SHA256) with retries and per-URL event filters.
+- **Link cards** with title, description and thumbnail, fetched safely.
+- **Voice notes as text**, through any OpenAI-compatible transcription endpoint (optional).
+- **Prometheus `/metrics`**, an OpenAPI spec, and nightly database snapshots.
+- **No cgo.** Pure-Go SQLite, so it cross-compiles anywhere Go does.
+
+## How it compares
+
+Checked against each project's own README and docs in December 2026. "–" means we found no mention of it, not that it can't be done. Corrections welcome.
+
+| | **alpha-wa-engine** | [Evolution API](https://github.com/EvolutionAPI/evolution-api) | [WAHA](https://github.com/devlikeapro/waha) | [GOWA](https://github.com/aldinokemal/go-whatsapp-web-multidevice) | [whatsapp-mcp](https://github.com/lharries/whatsapp-mcp) |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Runtime | Go, one binary | Node | Node (+ Chromium for WEBJS) | Go | Go + Python |
+| Built-in MCP server | ✅ HTTP | – | – | ✅ HTTP | ✅ stdio |
+| Many numbers, one process | ✅ | ✅ | ✅ | ✅ | – |
+| Ban guard (new-chat cap, warm-up, gaps) | ✅ | – | – | – | – |
+| Opt-out list enforced on every send | ✅ | – | – | – | – |
+| Message history with search API | ✅ | partial | – | partial | ✅ via MCP |
+| Delivery and read receipts | ✅ | ✅ | ✅ | ✅ | – |
+| Scheduled sends | ✅ | – | – | ✅ | – |
+| HMAC-signed webhooks | ✅ | – | – | ✅ | – |
+| Per-number API keys | ✅ | partial | – | – | – |
+| Voice-note transcription | ✅ optional | ✅ OpenAI | – | – | – |
+| OpenAPI spec | ✅ | – | ✅ Swagger | ✅ | – |
+| Licence | MIT | Apache-2.0 + terms | Apache-2.0 | MIT | MIT |
+
+They are all good projects; pick the one that fits. Ours is built for one job: letting agents talk to customers on WhatsApp without losing the number.
+
+## Configuration
+
+Everything is off until you set it. The ones most people want:
+
+| Env | Does |
 |---|---|
-| `GET /sessions` | state, jid, queue, disconnects in 24 h, connected since, health |
-| `PUT /sessions/{id}` `{"session","mode","env"}` | register or update a number |
-| `DELETE /sessions/{id}` | disconnect and forget; the login stays on disk |
-| `POST /sessions/{id}/pair` `{"phone"?}` | start linking; returns an 8-digit code when `phone` is given |
-| `GET /sessions/{id}/qr` | current QR as PNG |
-| `GET /sessions/{id}/messages` | last 10 inbound messages |
-| `GET` / `PUT /sessions/{id}/webhooks` `{"urls":[...]}` | list or replace webhooks (up to 5); an entry is a URL or `{"url","events":[...]}` |
-| `GET /metrics` | Prometheus gauges per number: up, logged out, queue, health, disconnects, sent/delivered/read in 24 h, webhook queue |
-| `/n/{id}/...` | the single-number API above, for that number |
-| `GET /dashboard` | live status page with QR linking; needs no token to load (it shows nothing until you paste one) |
+| `ALPHA_WA_ADMIN_TOKEN` | admin token for manager mode (24+ characters) |
+| `WHATSAPP_NEW_CHATS_PER_DAY`, `WHATSAPP_WARMUP_START` | ban guard: daily cap on new chats, 14-day warm-up |
+| `WHATSAPP_ALLOWED_USERS` | who the number answers in bot mode (`*` = everyone) |
+| `WHATSAPP_OPTOUT_FILE` | contacts who say stop are never messaged again |
+| `ALPHA_WA_WEBHOOK_SECRET` | sign webhooks |
+| `WHATSAPP_TRANSCRIBE_URL` | turn voice notes into text |
 
-Open the dashboard through an SSH tunnel (`ssh -L 3100:127.0.0.1:3100 your-server`), go to `http://127.0.0.1:3100/dashboard` and paste the token.
+All of it: [docs/config.md](docs/config.md). The full HTTP API: [docs/api.md](docs/api.md) and [`openapi.yaml`](openapi.yaml).
 
-- Registrations are saved in `<data>/sessions.json` (default `~/.hermes/alpha-wa-engine`). Each number keeps its own `<session>/engine.db`.
-- A number only sees the env registered for it.
-- An engine restart affects every number on it.
+## FAQ
 
-`alpha-wa-engine.service` is an example systemd unit.
+**Will my number get banned?**
+It can. This uses WhatsApp's multi-device protocol, not the official Business API, and WhatsApp bans numbers that send spam or bulk messages. The ban guard lowers the risk; it does not remove it. Message only people who expect you, warm up new numbers, and never use a number you can't afford to lose.
 
-## Using it under Hermes
+**Is this the official WhatsApp API?**
+No. It's an unofficial client built on [whatsmeow](https://github.com/tulir/whatsmeow). It is not affiliated with or endorsed by WhatsApp or Meta. For bulk marketing, use the official WhatsApp Business Platform.
 
-Hermes starts a WhatsApp bridge script. Point it at `shim.js`:
+**Does it need a phone?**
+Only to link once: the engine is a linked device, like WhatsApp Web. After that the phone can be offline for up to about two weeks, as with any linked device.
 
-- `shim.js` starts `alpha-wa-engine` from the same folder (or `$ALPHA_WA_ENGINE`) with Hermes' arguments. Hermes' stale-bridge check passes, and stopping the gateway stops the engine.
-- With `ALPHA_WA_MANAGER=http://127.0.0.1:3100` (and the admin token) in the gateway's env, the shim registers the profile with the manager instead. Restarting Hermes then leaves WhatsApp connected.
-- The shim forwards the `WHATSAPP_*` keys listed in this README.
-- The engine never reads or changes Baileys files in the session folder, so going back is just switching the bridge script back.
+**Where is my data?**
+On your machine, in SQLite: `sessions.json` and one `engine.db` per number. Nothing is sent anywhere except WhatsApp and the webhooks you set. `engine.db` holds the login, so keep it private.
 
-## Delivery and read tracking
+**Can I expose it to the internet?**
+It listens on `127.0.0.1` by default. Put it behind a reverse proxy with TLS, use per-number keys for anything that isn't you, and keep the admin token secret.
 
-- Every sent message is kept 30 days in `alpha_receipts` with delivered, read and played times.
-- `GET /receipts` shows them, newest first. Use it to tell "seen, no reply" from "never arrived".
-- Each first delivered/read/played sends a `message.status` webhook `{"id","chatId","status","at"}`.
-- Alert `undelivered`: 3 or more chats still not delivered 10 minutes after sending while connected.
+## Contributing
 
-## Ban-risk guard and warm-up
+Issues and PRs are welcome. Run `go vet ./ && go test ./ -count=1` before you push; tests use a fake WhatsApp client, so they need no number. For larger changes, open an issue first.
 
-Off until set. Active limits show in `/health` `rules`.
+## Licence
 
-| Env | Limit |
-|---|---|
-| `WHATSAPP_NEW_CHATS_PER_DAY` | At most N people who never wrote to this number are messaged per day. Over it: `{"success":false,"error":"rate_limited","retryAfter":<s>}`. |
-| `WHATSAPP_WARMUP_START` (`YYYY-MM-DD`) | For 14 days the cap starts at 5 and rises daily up to N. Use for a newly linked number. |
-| `WHATSAPP_MIN_GAP_MS` | Minimum gap between sends to different chats. |
-| `WHATSAPP_HUMAN_TYPING=1` | Show typing for 1–5 s (by message length) before each `/send`. |
-
-Never limited: chats that wrote in the last 24 hours, groups, and `WHATSAPP_FOUNDER_IDS`.
-
-## Self-healing, health score, snapshots
-
-- `WHATSAPP_DEAF_HOURS=N`: if the number sent something but received nothing for N hours, reconnect once; still deaf N hours later, alert `deaf`. Don't set it on a number that is often silent.
-- `health` 0–100 in `/sessions` and the dashboard: minus 4 per disconnect in 24 h (max 40), minus 10 per undelivered chat (max 30), minus 20 after a self-heal in 24 h, minus 50 after a temporary ban in 7 days, minus 20 when not connected. Logged out is 0.
-- Daily snapshot `<session>/snapshots/engine-YYYY-MM-DD.db`, last 7 kept. A snapshot holds the login. To restore: stop the engine, copy it over `engine.db`, delete `engine.db-wal` and `engine.db-shm`.
-
-## Link cards
-
-`WHATSAPP_LINK_PREVIEW=1`: a `/send` with a link goes out with a preview card from the page's `og:` tags and a 192 px JPEG thumbnail. Page and image together get 3 s; on any failure the text goes plain. The fetch never connects to loopback, private, link-local or CGNAT addresses, including after redirects.
-
-## Webhooks and alerts
-
-- Events: `messages.upsert`, `message.status`, `connection.update`, `qr.updated`, `session.logout`, `call`, sent as `{"event","instance","data","date_time"}`.
-- Filter per URL: `{"urls":[{"url":"https://x/hook","events":["messages.upsert","call"]}]}`. No `events` = every event. GET returns `urls` (strings) and `hooks` (with filters).
-- With `ALPHA_WA_WEBHOOK_SECRET`, each request has `X-Alpha-Signature: sha256=<HMAC of the body>`.
-- A failed delivery is retried after 1 s, 5 s, 30 s, 2 min and 10 min, then marked dead. Delivery can repeat or arrive out of order.
-- Alerts: set `ALPHA_WA_HOME_URL` (a `/send` endpoint) and `ALPHA_WA_HOME_CHAT`. The engine posts there on logout, temporary ban, stream replaced, disconnected over 5 minutes, or more than 20 reconnects an hour. One per number per type per 30 minutes.
-
-## Message actions, scheduled sends, calls
-
-- `POST /react` `{"chatId","messageId","emoji","fromMe"?,"participant"?}`: react to a message. Empty `emoji` removes the reaction. In groups, `participant` (who sent it) is required unless `fromMe`.
-- `POST /revoke` `{"chatId","messageId"}`: delete one of our own messages for everyone.
-- `POST /send-contact` `{"chatId","name","phone"}`: a contact card (vCard).
-- `/send-media` with `"mediaType":"sticker"`: webp is sent as is; png/jpg are converted to a 512 px webp (needs ffmpeg with libwebp).
-- `POST /schedule` `{"at","repeat"?,"path"?,"body"}`: send later. `at` is RFC 3339 or unix seconds, within 12 months. `repeat` is `daily` or `weekly`. `path` defaults to `/send`; also `/send-media`, `/send-poll`, `/send-location`, `/send-contact`. `body` is that endpoint's request.
-  - Kept in `engine.db`, so it survives restarts. At send time it goes through the number's own routes: opt-out, ban guard and send rules apply.
-  - Not connected: retried every minute. Rate limited: retried after `retryAfter`. More than 12 h past its time: a one-shot is marked `missed`, a repeat skips to its next run.
-  - `GET /schedule` lists (pending first, status, `lastError`); `DELETE /schedule/{id}` removes one. At most 1000 pending per number.
-- `WHATSAPP_REJECT_CALLS=1`: 1:1 calls from allowed senders are declined. Each puts a `[call]` event (`nativeType: "call"`) in `/messages` and sends a `call` webhook. `WHATSAPP_CALL_REPLY` is texted to the caller through `/send`.
-
-## Optional send rules
-
-Each is off until its key is set. `/health` lists the active ones.
-
-| Env | Rule |
-|---|---|
-| `WHATSAPP_LEAK_BLOCK=1` | Internal or system text (tool names, file paths, stack traces) to a client is replaced with a safe line. Groups and `WHATSAPP_FOUNDER_IDS` are exempt. |
-| `WHATSAPP_LEAK_ALERT_JID` | Where blocked text is reported. Empty: log only. |
-| `WHATSAPP_OPTOUT_FILE` | A client who says stop/وقف is added to this JSON file, and every send to them is refused with `opted_out`. |
-| `WHATSAPP_HQ_CHAT` + `WHATSAPP_CRM_BASE` | Messages to the HQ chat that name `lead 0042` get a link `<CRM_BASE>/l/0042`. |
-| `WHATSAPP_HQ_QUIET_FILE` + `WHATSAPP_HQ_HELD_FILE` | HQ messages matching a `hold` regex are written to a file instead of sent (`force:true` skips). |
-| `WHATSAPP_META_ENV` | `ig:<id>` / `fb:<id>` chats are sent through the Meta Graph API with `META_PAGE_TOKEN` from this file. |
-
-## Build and test
-
-```sh
-go vet ./ && go test ./ -count=1
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o alpha-wa-engine-linux-arm64 .
-```
-
-CI runs vet and tests on every PR and publishes linux/amd64 and linux/arm64 binaries as a release on every push to `main`.
-
-## License
-
-- Our code: MIT, see `LICENSE`.
+- Our code: MIT, see [`LICENSE`](LICENSE).
 - `third_party/whatsmeow` is [tulir/whatsmeow](https://github.com/tulir/whatsmeow), MPL-2.0, with its own `LICENSE`. `go.mod` uses it through a `replace`. Changes to those files stay under MPL-2.0.
 
-Not affiliated with WhatsApp or Meta.
+Not affiliated with WhatsApp or Meta. WhatsApp is a trademark of Meta Platforms, Inc.
