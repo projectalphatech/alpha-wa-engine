@@ -6,6 +6,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -45,7 +46,7 @@ func (h mcpHost) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
-	res, code, msg := h.handle(req)
+	res, code, msg := h.handle(r.Context(), req)
 	out := map[string]any{"jsonrpc": "2.0", "id": req.ID}
 	if code != 0 {
 		out["error"] = map[string]any{"code": code, "message": msg}
@@ -55,7 +56,7 @@ func (h mcpHost) serve(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-func (h mcpHost) handle(req rpcReq) (any, int, string) {
+func (h mcpHost) handle(ctx context.Context, req rpcReq) (any, int, string) {
 	switch req.Method {
 	case "initialize":
 		var p struct {
@@ -66,11 +67,12 @@ func (h mcpHost) handle(req rpcReq) (any, int, string) {
 		if slices.Contains(mcpVersions, p.ProtocolVersion) {
 			v = p.ProtocolVersion
 		}
-		return map[string]any{"protocolVersion": v, "capabilities": map[string]any{"tools": map[string]any{}},
+		return map[string]any{"protocolVersion": v, "capabilities": map[string]any{"tools": map[string]any{}, "logging": map[string]any{}},
 			"serverInfo": map[string]any{"name": "alpha-wa-engine", "version": "1"},
 			"instructions": "WhatsApp through alpha-wa-engine. Chat ids are JIDs (2010...@s.whatsapp.net, ...@lid, ...@g.us); " +
-				"bare phone digits are accepted. Sends pass the engine's ban guard and opt-out list."}, 0, ""
-	case "ping":
+				"bare phone digits are accepted. Sends pass the engine's ban guard and opt-out list. " +
+				"New messages arrive as notifications/message on GET /mcp, or call wait_for_message."}, 0, ""
+	case "ping", "logging/setLevel": // every new message is sent at level info
 		return map[string]any{}, 0, ""
 	case "tools/list":
 		return map[string]any{"tools": mcpTools}, 0, ""
@@ -82,7 +84,7 @@ func (h mcpHost) handle(req rpcReq) (any, int, string) {
 		if json.Unmarshal(req.Params, &p) != nil {
 			return nil, -32602, "bad params"
 		}
-		text, isErr, known := h.call(p.Name, mcpArgs(p.Arguments))
+		text, isErr, known := h.call(ctx, p.Name, mcpArgs(p.Arguments))
 		if !known {
 			return nil, -32602, "unknown tool: " + p.Name
 		}
@@ -117,7 +119,11 @@ func (a mcpArgs) chat(k string) string {
 }
 
 // call runs one tool. The text is the route's JSON reply.
-func (h mcpHost) call(name string, a mcpArgs) (string, bool, bool) {
+func (h mcpHost) call(ctx context.Context, name string, a mcpArgs) (string, bool, bool) {
+	if name == "wait_for_message" {
+		text, isErr := h.waitForMessage(ctx, a)
+		return text, isErr, true
+	}
 	if name == "send_media" && h.noMedia {
 		return "send_media needs the admin token (filePath reads files on the engine host)", true, true
 	}
@@ -303,5 +309,7 @@ var (
 		tool("delivery_status", "Recent sent messages with delivered and read times.", []string{},
 			map[string]any{"chatId": chatProp, "limit": limitProp}),
 		tool("number_health", "Connection state, queue and guard status of a number.", []string{}, map[string]any{}),
+		tool("wait_for_message", "Wait for the next incoming message (on one number or chat, when given). Returns it, or {\"timeout\":true}.",
+			[]string{}, map[string]any{"chatId": chatProp, "timeout": map[string]any{"type": "integer", "description": "Seconds to wait (default 30, max 120)"}}),
 	}
 )

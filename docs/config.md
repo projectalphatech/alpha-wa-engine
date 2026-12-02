@@ -62,6 +62,18 @@ Each is off until its key is set. `/health` lists the active ones.
 | `WHATSAPP_HQ_QUIET_FILE` + `WHATSAPP_HQ_HELD_FILE` | HQ messages matching a `hold` regex are written to a file instead of sent (`force:true` skips). |
 | `WHATSAPP_META_ENV` | `ig:<id>` / `fb:<id>` chats are sent through the Meta Graph API with `META_PAGE_TOKEN` from this file. |
 
+## Agent safety: takeover, approval, auto-reply
+
+All off by default. Founders (`WHATSAPP_FOUNDER_IDS`) and `ALPHA_WA_HOME_CHAT` are never paused or queued.
+
+| Env | What it does |
+|---|---|
+| `WHATSAPP_TAKEOVER_MIN` | When the owner writes into a chat from the phone, the bot steps back from it for N minutes, counted from that message's time. Every send route, MCP and scheduled sends to that chat return `{"success":false,"error":"human_active","retryAfter":<s>}` (scheduled sends retry). Its inbound messages stay in history and webhooks but are not handed out on `/messages`, `GET /mcp` or auto-reply. A `takeover` webhook fires with `chatId` and `until`. `POST /chat/{id}/resume` ends it early. |
+| `WHATSAPP_APPROVAL` (`new_chats` or `all`) | `/send` to a matching chat (`new_chats`: no inbound message in history; with history off, every chat) is stored and answered with `{"success":true,"status":"pending_approval","approvalId"}`. Other send types to it return `approval_required`. `GET /approvals?status&limit` lists them (default `pending`); `POST /approvals/{id}` `{"action":"approve"|"edit"|"reject","message"}` decides. An approved send still goes through opt-out, guard and takeover; if one refuses, it goes back to pending with `lastError`. |
+| `WHATSAPP_AUTOREPLY_URL` | Any OpenAI-compatible `/chat/completions`. Each new 1:1 text from a contact (not media or reactions; under 5 minutes old; when several arrive fast, only the newest) is answered from the chat's last 20 history messages, with `WHATSAPP_AUTOREPLY_PROMPT_FILE` as the system prompt. `WHATSAPP_AUTOREPLY_KEY` is the bearer key; `WHATSAPP_AUTOREPLY_MODEL` defaults to `gpt-4o-mini`. The answer goes out through the number's own `POST /send`, so opt-out, guard, takeover and approval apply. No tool calling: agents that need tools use MCP. |
+
+Routes: `GET /approvals`, `POST /approvals/{id}`, `POST /chat/{id}/resume` (per number under `/n/{id}/` on the manager).
+
 ## Calls
 
 - `WHATSAPP_REJECT_CALLS=1` (bot mode): 1:1 calls from senders the number would answer (allowlist, ignore list, max age) are declined. Others ring as usual.

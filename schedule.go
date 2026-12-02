@@ -214,7 +214,7 @@ func (sc *Schedule) runDue(h http.Handler, now time.Time) {
 		switch {
 		case code == 503: // not connected: try again in a minute
 			sc.set(d.id, d.at, now.Add(time.Minute).Unix(), "pending", out.Error)
-		case out.Error == "rate_limited":
+		case out.Error == "rate_limited" || out.Error == "human_active":
 			sc.set(d.id, d.at, now.Add(time.Duration(max(out.RetryAfter, 60))*time.Second).Unix(), "pending", out.Error)
 		case d.repeat != "":
 			if code == 200 && out.Success {

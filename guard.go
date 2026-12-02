@@ -154,6 +154,13 @@ func (g *guard) typingFor(chatID, text string) time.Duration {
 
 // guarded refuses a send over the cap, or waits out the gap between chats.
 func (s *Server) guarded(w http.ResponseWriter, r *http.Request, chatID string) bool {
+	if s.humanActive(w, chatID) {
+		return true
+	}
+	if s.needsApproval(r, chatID) { // /send queues instead; other types are refused
+		writeJSON(w, 200, map[string]any{"success": false, "error": "approval_required", "chatId": chatID})
+		return true
+	}
 	n, wait := s.guard.check(chatID, time.Now())
 	if n == 0 {
 		select {
@@ -181,6 +188,12 @@ func (s *Server) guardActive() []string {
 		if g.risk != "" {
 			on = append(on, "risk:"+g.risk)
 		}
+	}
+	if s.approvals != nil {
+		on = append(on, "approval:"+s.approvals.mode)
+	}
+	if s.takeover != nil {
+		on = append(on, "takeover:"+strconv.Itoa(int(s.takeover.d.Minutes())))
 	}
 	return on
 }

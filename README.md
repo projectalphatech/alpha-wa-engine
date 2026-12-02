@@ -48,7 +48,7 @@ claude mcp add --transport http whatsapp http://127.0.0.1:3100/mcp --header "$AU
 
 <img src="docs/assets/demo-mcp.svg" alt="Terminal: Claude searches WhatsApp for an order question, reads the chat, replies and schedules a reminder." width="100%">
 
-12 tools: `list_numbers`, `list_chats`, `read_chat`, `search_messages`, `send_text`, `send_media`, `react`, `schedule_send`, `list_scheduled`, `check_number`, `delivery_status`, `number_health`. Every send goes through the same opt-out, ban guard and send rules as the REST API, so an agent can't spam its way into a ban.
+13 tools: `list_numbers`, `list_chats`, `read_chat`, `search_messages`, `send_text`, `send_media`, `react`, `schedule_send`, `list_scheduled`, `check_number`, `delivery_status`, `number_health`, `wait_for_message`. `GET /mcp` streams new messages live. Every send goes through the same opt-out, ban guard and send rules as the REST API, so an agent can't spam its way into a ban. Optional [takeover, approval queue and auto-reply](docs/config.md#agent-safety-takeover-approval-auto-reply) keep a human in charge.
 
 Giving an agent or a client one number only? Make a [per-number key](docs/api.md#per-number-api-keys) instead of sharing the admin token.
 
@@ -64,7 +64,7 @@ Giving an agent or a client one number only? Make a [per-number key](docs/api.md
 <table>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-guard-dark.svg"><img src="docs/assets/card-guard-light.svg" alt="Ban guard: warm-up autopilot, spam check, ban warning, standby failover" width="100%"></picture></td>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-mcp-dark.svg"><img src="docs/assets/card-mcp-light.svg" alt="Built-in MCP server: 12 tools for Claude and other agents" width="100%"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-mcp-dark.svg"><img src="docs/assets/card-mcp-light.svg" alt="Built-in MCP server: 13 tools for Claude and other agents" width="100%"></picture></td>
 </tr>
 <tr>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-receipts-dark.svg"><img src="docs/assets/card-receipts-light.svg" alt="Delivery and read receipts per message, with webhooks" width="100%"></picture></td>

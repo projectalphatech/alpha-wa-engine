@@ -137,7 +137,7 @@ func TestMCP(t *testing.T) {
 		t.Fatalf("notification = %d", code)
 	}
 	_, out := rpc(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
-	if n := len(out["result"].(map[string]any)["tools"].([]any)); n != 12 {
+	if n := len(out["result"].(map[string]any)["tools"].([]any)); n != 13 {
 		t.Fatalf("tools = %d", n)
 	}
 	if _, out := rpc(`{"jsonrpc":"2.0","id":3,"method":"nope"}`); out["error"].(map[string]any)["code"] != -32601.0 {

@@ -110,10 +110,13 @@ claude mcp add --transport http whatsapp http://127.0.0.1:3100/mcp \
 | `check_number` | is this number on WhatsApp |
 | `delivery_status` | delivered and read times of sent messages |
 | `number_health` | state, queue, rules, health score |
+| `wait_for_message` | wait for the next inbound message (`number`, `chatId`, `timeout` s, default 30, max 120) |
 
 - `number` may be left out when the engine runs one number (or when a number key is used).
 - Chat ids also take bare phone digits.
 - Every tool goes through the number's own routes, so opt-out, the ban guard and send rules apply. A refused send comes back with `isError: true`.
+- `GET /mcp` is an SSE stream of `notifications/message` (logger `whatsapp`) for each new inbound message on the numbers the key can see. A message that lands between two `wait_for_message` calls is missed; `read_chat` catches up.
+- With an [approval queue](config.md#agent-safety-takeover-approval-auto-reply) on, `send_text` may return `pending_approval`; during a takeover sends return `human_active`.
 
 ## Webhooks
 

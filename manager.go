@@ -135,6 +135,7 @@ func (m *Manager) routes(token string) http.Handler {
 	mux.HandleFunc("PUT /sessions/{id}/webhooks", m.hooks)
 	mux.HandleFunc("GET /metrics", m.metrics)
 	mux.HandleFunc("POST /mcp", m.mcpHost("").serve)
+	mux.HandleFunc("GET /mcp", m.mcpHost("").stream)
 	mux.HandleFunc("GET /sessions/{id}/keys", m.keys)
 	mux.HandleFunc("POST /sessions/{id}/keys", m.keys)
 	mux.HandleFunc("DELETE /sessions/{id}/keys/{key}", m.keys)
