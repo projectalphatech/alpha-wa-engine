@@ -131,6 +131,7 @@ func (m *Manager) routes(token string) http.Handler {
 	mux.HandleFunc("GET /sessions/{id}/messages", m.messages)
 	mux.HandleFunc("GET /sessions/{id}/webhooks", m.hooks)
 	mux.HandleFunc("PUT /sessions/{id}/webhooks", m.hooks)
+	mux.HandleFunc("GET /metrics", m.metrics)
 	mux.HandleFunc("/n/{id}/", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		x := m.get(id)

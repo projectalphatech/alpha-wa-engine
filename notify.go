@@ -17,6 +17,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -41,31 +43,48 @@ const (
 )
 
 const notifySchema = `
-CREATE TABLE IF NOT EXISTS alpha_webhooks (url TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS alpha_webhooks (url TEXT PRIMARY KEY, events TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS alpha_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL, body BLOB NOT NULL,
 	hook INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0, dead INTEGER NOT NULL DEFAULT 0);`
 
 // Redirects count as failures: a moved endpoint must be registered again.
 var notifyHTTP = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
-func (s *Session) webhooks() []string {
-	out := []string{}
-	rows, err := s.db.Query(`SELECT url FROM alpha_webhooks ORDER BY url`)
+// hook is one webhook URL; Events empty = every event.
+type hook struct {
+	URL    string   `json:"url"`
+	Events []string `json:"events,omitempty"`
+}
+
+var hookEvents = map[string]bool{"messages.upsert": true, "message.status": true, "connection.update": true,
+	"qr.updated": true, "session.logout": true, "call": true}
+
+func (h hook) wants(event string) bool {
+	return len(h.Events) == 0 || slices.Contains(h.Events, event)
+}
+
+func (s *Session) webhooks() []hook {
+	out := []hook{}
+	rows, err := s.db.Query(`SELECT url, events FROM alpha_webhooks ORDER BY url`)
 	if err != nil {
 		return out
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var u string
-		if rows.Scan(&u) == nil {
-			out = append(out, u)
+		var h hook
+		var ev string
+		if rows.Scan(&h.URL, &ev) == nil {
+			if ev != "" {
+				h.Events = strings.Split(ev, ",")
+			}
+			out = append(out, h)
 		}
 	}
 	return out
 }
 
 // setWebhooks replaces the list and drops what was still queued for removed URLs.
-func (s *Session) setWebhooks(urls []string) error {
+func (s *Session) setWebhooks(hooks []hook) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
@@ -74,8 +93,8 @@ func (s *Session) setWebhooks(urls []string) error {
 	if _, err := tx.Exec(`DELETE FROM alpha_webhooks`); err != nil {
 		return err
 	}
-	for _, u := range urls {
-		if _, err := tx.Exec(`INSERT OR IGNORE INTO alpha_webhooks (url) VALUES (?)`, u); err != nil {
+	for _, h := range hooks {
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO alpha_webhooks (url, events) VALUES (?, ?)`, h.URL, strings.Join(h.Events, ",")); err != nil {
 			return err
 		}
 	}
@@ -99,9 +118,11 @@ func (s *Session) enqueue(target string, payload any, hook bool) {
 
 // emit queues an event (Evolution API names) for every webhook of this number.
 func (s *Session) emit(event string, data any) {
-	for _, u := range s.webhooks() {
-		s.enqueue(u, map[string]any{"event": event, "instance": s.c.name, "data": data,
-			"date_time": time.Now().UTC().Format(time.RFC3339)}, true)
+	for _, h := range s.webhooks() {
+		if h.wants(event) {
+			s.enqueue(h.URL, map[string]any{"event": event, "instance": s.c.name, "data": data,
+				"date_time": time.Now().UTC().Format(time.RFC3339)}, true)
+		}
 	}
 }
 
@@ -245,12 +266,14 @@ func (s *Session) work(ctx context.Context) {
 				}
 			}
 			s.deliverDue(ctx, now)
+			s.worker.Add(1) // Close waits for an in-flight scheduled send before closing the DB
+			go func() { defer s.worker.Done(); s.sched.runDue(s.routes, now) }()
 		}
 	}
 }
 
-// GET lists a number's webhooks; PUT {"urls":[...]} replaces them. Kept in the number's own DB,
-// so a re-registration from Hermes leaves them alone.
+// GET lists a number's webhooks; PUT {"urls":[...]} replaces them. Each entry is a URL string or
+// {"url","events":[...]}. Kept in the number's own DB, so a re-registration from Hermes leaves them alone.
 func (m *Manager) hooks(w http.ResponseWriter, r *http.Request) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -261,23 +284,38 @@ func (m *Manager) hooks(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodPut {
 		var body struct {
-			URLs *[]string `json:"urls"`
+			URLs *[]json.RawMessage `json:"urls"`
 		}
 		ok := readBody(r, &body) && body.URLs != nil && len(*body.URLs) <= 5
+		hooks := []hook{}
 		if ok {
 			for _, raw := range *body.URLs {
-				u, err := url.Parse(raw)
+				var h hook
+				if json.Unmarshal(raw, &h.URL) != nil && json.Unmarshal(raw, &h) != nil {
+					ok = false
+					break
+				}
+				u, err := url.Parse(h.URL)
 				ok = ok && err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+				for _, e := range h.Events {
+					ok = ok && hookEvents[e]
+				}
+				hooks = append(hooks, h)
 			}
 		}
 		if !ok {
-			writeJSON(w, 400, map[string]any{"error": `need {"urls":[...]}, at most 5 http(s) URLs`})
+			writeJSON(w, 400, map[string]any{"error": `need {"urls":[...]}, at most 5 http(s) URLs or {"url","events"}`})
 			return
 		}
-		if err := x.s.setWebhooks(*body.URLs); err != nil {
+		if err := x.s.setWebhooks(hooks); err != nil {
 			writeJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
 	}
-	writeJSON(w, 200, map[string]any{"urls": x.s.webhooks()})
+	hooks := x.s.webhooks()
+	urls := []string{}
+	for _, h := range hooks {
+		urls = append(urls, h.URL)
+	}
+	writeJSON(w, 200, map[string]any{"urls": urls, "hooks": hooks})
 }

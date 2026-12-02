@@ -25,12 +25,15 @@ type WA interface {
 	GroupInfo(ctx context.Context, chatID string) (name string, participants []string, err error)
 	CreateLabel(ctx context.Context, id, name string, color int32) error
 	LabelChat(ctx context.Context, chatID, labelID string, on bool) error
+	React(ctx context.Context, chatID, messageID, sender, emoji string) error // sender "" = our message
+	Revoke(ctx context.Context, chatID, messageID string) error
+	SendContact(ctx context.Context, chatID, name, phone string) (string, error)
 }
 
 // OutMedia is a file ready to upload: type decided, audio already converted.
 type OutMedia struct {
 	Data     []byte
-	Kind     string // image | video | audio | document
+	Kind     string // image | video | audio | document | sticker
 	Mime     string
 	Caption  string
 	FileName string
@@ -62,6 +65,7 @@ type Server struct {
 	rules        *rules    // NORA send rules; nil = all off
 	receipts     *Receipts // nil = /receipts returns an empty list
 	guard        *guard    // ban-risk limits; nil = off
+	sched        *Schedule // scheduled sends; nil = off
 }
 
 func (s *Server) routes() http.Handler {
@@ -81,6 +85,12 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /labels", s.labels)
 	mux.HandleFunc("POST /label", s.label)
 	mux.HandleFunc("GET /receipts", s.receiptsList)
+	mux.HandleFunc("POST /react", s.react)
+	mux.HandleFunc("POST /revoke", s.revoke)
+	mux.HandleFunc("POST /send-contact", s.sendContact)
+	mux.HandleFunc("POST /schedule", s.scheduleAdd)
+	mux.HandleFunc("GET /schedule", s.scheduleList)
+	mux.HandleFunc("DELETE /schedule/{id}", s.scheduleDelete)
 	return mux
 }
 

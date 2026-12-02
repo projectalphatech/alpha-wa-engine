@@ -126,6 +126,17 @@ func prepareMedia(path, mediaType, caption, fileName string) (OutMedia, error) {
 				log.Printf("gif conversion failed, sending as image/gif: %v", err)
 			}
 		}
+	case "sticker":
+		o.Caption, o.Mime = "", "image/webp"
+		if ext != "webp" {
+			webp, err := ffmpeg(path, ".webp", "-vf",
+				"scale=512:512:force_original_aspect_ratio=decrease,format=rgba,pad=512:512:-1:-1:color=0x00000000",
+				"-frames:v", "1", "-c:v", "libwebp")
+			if err != nil {
+				return OutMedia{}, fmt.Errorf("sticker needs ffmpeg with libwebp: %v", err)
+			}
+			o.Data = webp
+		}
 	case "video":
 		o.Mime = mimeFor(ext, "video/mp4")
 	case "audio":

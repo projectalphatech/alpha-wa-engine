@@ -65,7 +65,9 @@ type config struct {
 	chunkDelay     time.Duration
 	sendTimeout    time.Duration
 	labels         bool
-	linkPreview    bool // WHATSAPP_LINK_PREVIEW=1: link cards on /send
+	linkPreview    bool   // WHATSAPP_LINK_PREVIEW=1: link cards on /send
+	rejectCalls    bool   // WHATSAPP_REJECT_CALLS=1
+	callReply      string // WHATSAPP_CALL_REPLY: text sent after a rejected call
 	nora           noraCfg
 	guard          guardCfg
 	deafAfter      time.Duration // WHATSAPP_DEAF_HOURS; 0 = no deaf check
@@ -156,6 +158,8 @@ func buildConfig(c config, env getenv) config {
 	c.sendTimeout = time.Duration(envInt(env, "WHATSAPP_SEND_TIMEOUT_MS", 60000)) * time.Millisecond
 	c.labels = env("WHATSAPP_LABELS") == "1"
 	c.linkPreview = envOn(env, "WHATSAPP_LINK_PREVIEW")
+	c.rejectCalls = envOn(env, "WHATSAPP_REJECT_CALLS")
+	c.callReply = strings.TrimSpace(env("WHATSAPP_CALL_REPLY"))
 	c.nora = loadNora(env)
 	c.guard = loadGuard(env, c.nora.founders)
 	c.deafAfter = time.Duration(max(0, envInt(env, "WHATSAPP_DEAF_HOURS", 0))) * time.Hour
@@ -299,6 +303,8 @@ func handleEvent(evt any, s *Session) {
 			s.emit("message.status", map[string]any{"id": id, "chatId": jidStr(v.Chat), "status": kind,
 				"at": v.Timestamp.UnixMilli()})
 		}
+	case *events.CallOffer:
+		go s.onCall(v)
 	case *events.Message:
 		s.lastInbound.Store(time.Now().Unix())
 		if ev := onMessage(v, c, s.cli, wa, s.inbox); ev != nil {

@@ -52,7 +52,7 @@ func TestWebhookRetry(t *testing.T) {
 		w.WriteHeader(status)
 	}))
 	defer srv.Close()
-	if err := s.setWebhooks([]string{srv.URL}); err != nil {
+	if err := s.setWebhooks([]hook{{URL: srv.URL}}); err != nil {
 		t.Fatal(err)
 	}
 	s.emit("messages.upsert", map[string]any{"body": "hi"})
@@ -86,7 +86,7 @@ func TestWebhookRetry(t *testing.T) {
 func TestEventsQueue(t *testing.T) {
 	s := testSession(t)
 	notifyCfg.homeURL, notifyCfg.homeChat = "http://127.0.0.1:1", "test-chat"
-	if err := s.setWebhooks([]string{"http://127.0.0.1:1/hook"}); err != nil {
+	if err := s.setWebhooks([]hook{{URL: "http://127.0.0.1:1/hook"}}); err != nil {
 		t.Fatal(err)
 	}
 	handleEvent(&events.Disconnected{}, s)
@@ -142,5 +142,40 @@ func TestAlerts(t *testing.T) {
 	s.checkDown("connected", now.Add(time.Hour))
 	if !s.downSince.IsZero() || s.downAlerted {
 		t.Fatal("reconnect must reset the outage")
+	}
+}
+
+func TestWebhookOldSchema(t *testing.T) {
+	dir := t.TempDir()
+	db, err := openDB(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE alpha_webhooks (url TEXT PRIMARY KEY); INSERT INTO alpha_webhooks VALUES ('http://x.test/h')`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	s, err := openStore(config{session: dir, name: "t"}, waLog.Noop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if h := s.webhooks(); len(h) != 1 || h[0].URL != "http://x.test/h" || !h[0].wants("call") {
+		t.Fatalf("old row after migration: %+v", h)
+	}
+}
+
+func TestWebhookEventFilter(t *testing.T) {
+	s := testSession(t)
+	if err := s.setWebhooks([]hook{{URL: "http://a.test/"}, {URL: "http://b.test/", Events: []string{"call"}}}); err != nil {
+		t.Fatal(err)
+	}
+	s.emit("messages.upsert", map[string]any{})
+	s.emit("call", map[string]any{})
+	if a, b := queued(t, s, "url = 'http://a.test/'"), queued(t, s, "url = 'http://b.test/'"); a != 2 || b != 1 {
+		t.Fatalf("a=%d b=%d", a, b)
+	}
+	if hs := s.webhooks(); len(hs) != 2 || len(hs[1].Events) != 1 || hs[1].Events[0] != "call" {
+		t.Fatalf("hooks %+v", hs)
 	}
 }

@@ -192,6 +192,19 @@ func (f *fakeWA) LabelChat(_ context.Context, chat, id string, on bool) error {
 	return nil
 }
 
+func (f *fakeWA) React(_ context.Context, chat, id, sender, emoji string) error {
+	f.sent = append(f.sent, "react|"+id+"|"+sender+"|"+emoji)
+	return nil
+}
+func (f *fakeWA) Revoke(_ context.Context, chat, id string) error {
+	f.sent = append(f.sent, "revoke|"+id)
+	return nil
+}
+func (f *fakeWA) SendContact(_ context.Context, chat, name, phone string) (string, error) {
+	f.sent = append(f.sent, "contact|"+name+"|"+phone)
+	return "C1", nil
+}
+
 func TestMediaPollLocationEditLabels(t *testing.T) {
 	wa := &fakeWA{state: "connected"}
 	dir := t.TempDir()

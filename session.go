@@ -30,6 +30,7 @@ type Session struct {
 	inbox  *Inbox
 	rules  *rules
 	guard  *guard
+	sched  *Schedule
 	routes http.Handler
 	cancel context.CancelFunc
 	worker sync.WaitGroup
@@ -76,15 +77,19 @@ func openStore(c config, logger waLog.Logger) (*Session, error) {
 	if _, err := db.Exec(notifySchema); err != nil {
 		return fail("notify tables", err)
 	}
+	_, _ = db.Exec(`ALTER TABLE alpha_webhooks ADD COLUMN events TEXT NOT NULL DEFAULT ''`) // DBs from before filters
 	if s.wa.receipts, err = NewReceipts(db); err != nil {
 		return fail("receipts table", err)
+	}
+	if s.sched, err = NewSchedule(db); err != nil {
+		return fail("schedule table", err)
 	}
 	s.rules = newRules(c.nora, c.journal, s.wa)
 	s.guard = newGuard(c.guard, c.journal, s.wa.receipts)
 	srv := &Server{wa: s.wa, inbox: s.inbox, scriptHash: c.scriptHash, session: c.session, readReceipts: c.readReceipts,
 		maxLen: c.maxLen, chunkDelay: c.chunkDelay, linkPreview: c.linkPreview, sendTimeout: c.sendTimeout, start: time.Now(),
 		labelsOn: c.labels, labelsFile: filepath.Join(c.session, "labels.json"), rules: s.rules, receipts: s.wa.receipts,
-		guard: s.guard}
+		guard: s.guard, sched: s.sched}
 	s.routes = srv.routes()
 	return s, nil
 }

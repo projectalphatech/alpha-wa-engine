@@ -95,7 +95,8 @@ Every request needs `Authorization: Bearer $ALPHA_WA_ADMIN_TOKEN`.
 | `POST /sessions/{id}/pair` `{"phone"?}` | start linking; returns an 8-digit code when `phone` is given |
 | `GET /sessions/{id}/qr` | current QR as PNG |
 | `GET /sessions/{id}/messages` | last 10 inbound messages |
-| `GET` / `PUT /sessions/{id}/webhooks` `{"urls":[...]}` | list or replace webhooks (up to 5) |
+| `GET` / `PUT /sessions/{id}/webhooks` `{"urls":[...]}` | list or replace webhooks (up to 5); an entry is a URL or `{"url","events":[...]}` |
+| `GET /metrics` | Prometheus gauges per number: up, logged out, queue, health, disconnects, sent/delivered/read in 24 h, webhook queue |
 | `/n/{id}/...` | the single-number API above, for that number |
 | `GET /dashboard` | live status page with QR linking; needs no token to load (it shows nothing until you paste one) |
 
@@ -148,10 +149,23 @@ Never limited: chats that wrote in the last 24 hours, groups, and `WHATSAPP_FOUN
 
 ## Webhooks and alerts
 
-- Events: `messages.upsert`, `message.status`, `connection.update`, `qr.updated`, `session.logout`, sent as `{"event","instance","data","date_time"}`.
+- Events: `messages.upsert`, `message.status`, `connection.update`, `qr.updated`, `session.logout`, `call`, sent as `{"event","instance","data","date_time"}`.
+- Filter per URL: `{"urls":[{"url":"https://x/hook","events":["messages.upsert","call"]}]}`. No `events` = every event. GET returns `urls` (strings) and `hooks` (with filters).
 - With `ALPHA_WA_WEBHOOK_SECRET`, each request has `X-Alpha-Signature: sha256=<HMAC of the body>`.
 - A failed delivery is retried after 1 s, 5 s, 30 s, 2 min and 10 min, then marked dead. Delivery can repeat or arrive out of order.
 - Alerts: set `ALPHA_WA_HOME_URL` (a `/send` endpoint) and `ALPHA_WA_HOME_CHAT`. The engine posts there on logout, temporary ban, stream replaced, disconnected over 5 minutes, or more than 20 reconnects an hour. One per number per type per 30 minutes.
+
+## Message actions, scheduled sends, calls
+
+- `POST /react` `{"chatId","messageId","emoji","fromMe"?,"participant"?}`: react to a message. Empty `emoji` removes the reaction. In groups, `participant` (who sent it) is required unless `fromMe`.
+- `POST /revoke` `{"chatId","messageId"}`: delete one of our own messages for everyone.
+- `POST /send-contact` `{"chatId","name","phone"}`: a contact card (vCard).
+- `/send-media` with `"mediaType":"sticker"`: webp is sent as is; png/jpg are converted to a 512 px webp (needs ffmpeg with libwebp).
+- `POST /schedule` `{"at","repeat"?,"path"?,"body"}`: send later. `at` is RFC 3339 or unix seconds, within 12 months. `repeat` is `daily` or `weekly`. `path` defaults to `/send`; also `/send-media`, `/send-poll`, `/send-location`, `/send-contact`. `body` is that endpoint's request.
+  - Kept in `engine.db`, so it survives restarts. At send time it goes through the number's own routes: opt-out, ban guard and send rules apply.
+  - Not connected: retried every minute. Rate limited: retried after `retryAfter`. More than 12 h past its time: a one-shot is marked `missed`, a repeat skips to its next run.
+  - `GET /schedule` lists (pending first, status, `lastError`); `DELETE /schedule/{id}` removes one. At most 1000 pending per number.
+- `WHATSAPP_REJECT_CALLS=1`: 1:1 calls from allowed senders are declined. Each puts a `[call]` event (`nativeType: "call"`) in `/messages` and sends a `call` webhook. `WHATSAPP_CALL_REPLY` is texted to the caller through `/send`.
 
 ## Optional send rules
 

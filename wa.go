@@ -95,7 +95,7 @@ func optStr(s string) *string {
 
 func (m *meow) SendMedia(ctx context.Context, chatID string, o OutMedia) (string, error) {
 	kind := map[string]whatsmeow.MediaType{"image": whatsmeow.MediaImage, "video": whatsmeow.MediaVideo,
-		"audio": whatsmeow.MediaAudio}[o.Kind]
+		"audio": whatsmeow.MediaAudio, "sticker": whatsmeow.MediaImage}[o.Kind]
 	if kind == "" {
 		kind = whatsmeow.MediaDocument
 	}
@@ -105,15 +105,19 @@ func (m *meow) SendMedia(ctx context.Context, chatID string, o OutMedia) (string
 	}
 	n := proto.Uint64(up.FileLength)
 	var msg *waE2E.Message
-	switch kind {
-	case whatsmeow.MediaImage:
+	switch {
+	case o.Kind == "sticker":
+		msg = &waE2E.Message{StickerMessage: &waE2E.StickerMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
+			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime,
+			Width: proto.Uint32(512), Height: proto.Uint32(512)}}
+	case kind == whatsmeow.MediaImage:
 		msg = &waE2E.Message{ImageMessage: &waE2E.ImageMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, Caption: optStr(o.Caption)}}
-	case whatsmeow.MediaVideo:
+	case kind == whatsmeow.MediaVideo:
 		msg = &waE2E.Message{VideoMessage: &waE2E.VideoMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, Caption: optStr(o.Caption),
 			GifPlayback: proto.Bool(o.GIF)}}
-	case whatsmeow.MediaAudio:
+	case kind == whatsmeow.MediaAudio:
 		msg = &waE2E.Message{AudioMessage: &waE2E.AudioMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, PTT: proto.Bool(o.PTT),
 			Seconds: proto.Uint32(o.Seconds), Waveform: o.Waveform}}
@@ -145,6 +149,35 @@ func (m *meow) Edit(ctx context.Context, chatID, messageID, text string) error {
 	}
 	_, err = m.cli.SendMessage(ctx, to, m.cli.BuildEdit(to, messageID, &waE2E.Message{Conversation: proto.String(text)}))
 	return err
+}
+
+func (m *meow) React(ctx context.Context, chatID, messageID, sender, emoji string) error {
+	to, err := parseChat(chatID)
+	if err != nil {
+		return err
+	}
+	from := types.EmptyJID
+	if sender != "" {
+		if from, err = parseChat(sender); err != nil {
+			return err
+		}
+	}
+	_, err = m.cli.SendMessage(ctx, to, m.cli.BuildReaction(to, from, messageID, emoji))
+	return err
+}
+
+func (m *meow) Revoke(ctx context.Context, chatID, messageID string) error {
+	to, err := parseChat(chatID)
+	if err != nil {
+		return err
+	}
+	_, err = m.cli.SendMessage(ctx, to, m.cli.BuildRevoke(to, types.EmptyJID, messageID))
+	return err
+}
+
+func (m *meow) SendContact(ctx context.Context, chatID, name, phone string) (string, error) {
+	return m.send(ctx, chatID, &waE2E.Message{ContactMessage: &waE2E.ContactMessage{
+		DisplayName: proto.String(name), Vcard: proto.String(vcard(name, phone))}})
 }
 
 func (m *meow) GroupInfo(ctx context.Context, chatID string) (string, []string, error) {

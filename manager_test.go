@@ -64,6 +64,13 @@ func TestManager(t *testing.T) {
 	if code, _ := do(t, "PUT", ts.URL+"/sessions/c", testToken, regBody(a)); code != 409 {
 		t.Fatalf("shared session folder: %d", code)
 	}
+	if code, out := do(t, "GET", ts.URL+"/metrics", testToken, ""); code != 200 || !strings.Contains(out, `alpha_wa_up{number="a"} 0`) ||
+		!strings.Contains(out, "# TYPE alpha_wa_sent_24h gauge") {
+		t.Fatalf("metrics %d %s", code, out)
+	}
+	if code, _ := do(t, "GET", ts.URL+"/metrics", "", ""); code != 401 {
+		t.Fatalf("metrics without token = %d", code)
+	}
 	for _, bad := range []string{"/sessions/Bad.Id", "/sessions/..%2Fx"} {
 		if code, _ := do(t, "PUT", ts.URL+bad, testToken, regBody(t.TempDir())); code != 400 {
 			t.Fatalf("%s: %d", bad, code)
@@ -98,7 +105,7 @@ func TestManager(t *testing.T) {
 	if code, out := do(t, "PUT", hooksURL, testToken, `{"urls":["http://127.0.0.1:1/hook"]}`); code != 200 {
 		t.Fatalf("webhooks: %d %s", code, out)
 	}
-	for _, bad := range []string{`{}`, `{"urls":["file:///etc/passwd"]}`, `{"urls":["nohost"]}`} {
+	for _, bad := range []string{`{}`, `{"urls":["file:///etc/passwd"]}`, `{"urls":["nohost"]}`, `{"urls":[{"url":"http://x.test","events":["nope"]}]}`, `{"urls":[5]}`} {
 		if code, _ := do(t, "PUT", hooksURL, testToken, bad); code != 400 {
 			t.Fatalf("bad webhooks %s: %d", bad, code)
 		}

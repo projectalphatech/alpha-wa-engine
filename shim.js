@@ -51,7 +51,7 @@ function proxy(manager) {
   const keys = ['ALLOWED_USERS', 'DM_POLICY', 'IGNORE_IDS', 'FORWARD_OWNER_MESSAGES', 'SEND_READ_RECEIPTS', 'MAX_MSG_AGE_SEC',
     'MAX_MESSAGE_LENGTH', 'CHUNK_DELAY_MS', 'SEND_TIMEOUT_MS', 'LABELS', 'INBOUND_JOURNAL',
     'LEAK_BLOCK', 'FOUNDER_IDS', 'LEAK_ALERT_JID', 'OPTOUT_FILE', 'HQ_CHAT', 'CRM_BASE', 'HQ_QUIET_FILE', 'HQ_HELD_FILE', 'META_ENV',
-    'NEW_CHATS_PER_DAY', 'MIN_GAP_MS', 'HUMAN_TYPING', 'WARMUP_START', 'DEAF_HOURS', 'LINK_PREVIEW'].map((k) => `WHATSAPP_${k}`)
+    'NEW_CHATS_PER_DAY', 'MIN_GAP_MS', 'HUMAN_TYPING', 'WARMUP_START', 'DEAF_HOURS', 'LINK_PREVIEW', 'REJECT_CALLS', 'CALL_REPLY'].map((k) => `WHATSAPP_${k}`)
     .concat(['IMAGE', 'DOCUMENT', 'AUDIO'].map((k) => `HERMES_${k}_CACHE_DIR`));
   const env = Object.fromEntries(keys.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
   const readReceipts = ['1', 'true', 'yes', 'on'].includes((env.WHATSAPP_SEND_READ_RECEIPTS || '').toLowerCase());
