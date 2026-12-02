@@ -93,13 +93,22 @@ func openStore(c config, logger waLog.Logger) (*Session, error) {
 		return fail("history table", err)
 	}
 	s.wa.history = s.history
+	approvals, err := NewApprovals(db, c.approval)
+	if err != nil {
+		return fail("approvals table", err)
+	}
+	s.wa.takeover = newTakeover(c.takeoverMin)
+	s.wa.onTakeover = func(chat string, until time.Time) {
+		s.emit("takeover", map[string]any{"chatId": chat, "until": until.UTC().Format(time.RFC3339)})
+	}
 	s.rules = newRules(c.nora, c.journal, s.wa)
 	s.guard = newGuard(c.guard, c.journal, s.wa.receipts)
 	s.initWarmup(s.cli.Store.ID != nil)
 	srv := &Server{wa: s.wa, inbox: s.inbox, scriptHash: c.scriptHash, session: c.session, readReceipts: c.readReceipts,
 		maxLen: c.maxLen, chunkDelay: c.chunkDelay, linkPreview: c.linkPreview, sendTimeout: c.sendTimeout, start: time.Now(),
 		labelsOn: c.labels, labelsFile: filepath.Join(c.session, "labels.json"), rules: s.rules, receipts: s.wa.receipts,
-		guard: s.guard, sched: s.sched, history: s.history, callReply: c.callReply}
+		guard: s.guard, sched: s.sched, history: s.history, callReply: c.callReply,
+		takeover: s.wa.takeover, founders: c.nora.founders, approvals: approvals}
 	s.routes = srv.routes()
 	return s, nil
 }

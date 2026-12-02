@@ -20,12 +20,14 @@ import (
 
 // meow adapts a whatsmeow client to the WA interface.
 type meow struct {
-	cli      *whatsmeow.Client
-	state    atomic.Value // string
-	sent     *idRing      // ids we sent, to drop their fromMe echoes
-	polls    sync.Map     // poll message id -> []string options, to name inbound votes
-	receipts *Receipts    // delivery/read tracking of what we sent; nil = off
-	history  *History     // message history; nil = off
+	cli        *whatsmeow.Client
+	state      atomic.Value // string
+	sent       *idRing      // ids we sent, to drop their fromMe echoes
+	polls      sync.Map     // poll message id -> []string options, to name inbound votes
+	receipts   *Receipts    // delivery/read tracking of what we sent; nil = off
+	history    *History     // message history; nil = off
+	takeover   *takeover    // owner phone sends pause the bot; nil = off
+	onTakeover func(chat string, until time.Time)
 }
 
 func (m *meow) State() string {

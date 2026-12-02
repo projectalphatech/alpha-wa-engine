@@ -101,8 +101,12 @@ func (m *Manager) keyOwner(auth string) string {
 
 // scoped serves a request made with a number's key.
 func (m *Manager) scoped(id string, w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodPost && r.URL.Path == "/mcp" {
+	if r.URL.Path == "/mcp" && r.Method == http.MethodPost {
 		m.mcpHost(id).serve(w, r)
+		return
+	}
+	if r.URL.Path == "/mcp" && r.Method == http.MethodGet {
+		m.mcpHost(id).stream(w, r)
 		return
 	}
 	rest, ok := strings.CutPrefix(r.URL.Path, "/n/"+id+"/")

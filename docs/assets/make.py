@@ -138,7 +138,7 @@ def arch(t):
 <rect x="460" y="30" width="380" height="320" rx="16" fill="{T["panel"]}" stroke="{T["line"]}"/>
 <text x="650" y="64" text-anchor="middle" font-size="18" font-weight="700" fill="{T["text"]}">alpha-wa-engine</text>
 <text x="650" y="84" text-anchor="middle" font-size="12" fill="{T["muted"]}">one Go binary · many numbers</text>
-{pill(484, 104, 160, "MCP · 12 tools", True)}{pill(656, 104, 160, "REST · keys", True)}
+{pill(484, 104, 160, "MCP · 13 tools", True)}{pill(656, 104, 160, "REST · keys", True)}
 {pill(484, 148, 104, "opt-out")}{pill(598, 148, 104, "ban guard")}{pill(712, 148, 104, "send rules")}
 {pill(484, 192, 104, "scheduler")}{pill(598, 192, 104, "receipts")}{pill(712, 192, 104, "self-heal")}
 {pill(484, 236, 332, "SQLite · inbox · history · keys · snapshots")}
@@ -155,7 +155,7 @@ CARDS = [
     ("guard", "Ban guard", "Warm-up autopilot, spam check,", "ban warning, standby failover"),
     ("receipts", "Delivery + read receipts", "Per message, with webhooks.", "Seen-no-reply vs never arrived"),
     ("schedule", "Scheduled sends", "One-shot, daily or weekly.", "Survives restarts, obeys the guard"),
-    ("mcp", "Built-in MCP server", "12 tools for Claude and other", "agents. No extra process"),
+    ("mcp", "Built-in MCP server", "13 tools for Claude and other", "agents. No extra process"),
     ("heal", "Self-healing", "Finds a deaf socket and reconnects.", "0-100 health score per number"),
     ("multi", "Many numbers, one process", "Live dashboard with QR linking,", "per-number API keys"),
 ]

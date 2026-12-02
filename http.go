@@ -62,12 +62,15 @@ type Server struct {
 	labelsOn     bool       // WHATSAPP_LABELS=1
 	labelsFile   string     // created/seen label state, per session
 	labelMu      sync.Mutex
-	rules        *rules    // NORA send rules; nil = all off
-	receipts     *Receipts // nil = /receipts returns an empty list
-	guard        *guard    // ban-risk limits; nil = off
-	sched        *Schedule // scheduled sends; nil = off
-	history      *History  // message history; nil = off
-	callReply    string    // WHATSAPP_CALL_REPLY, which the spam check lets repeat
+	rules        *rules     // NORA send rules; nil = all off
+	receipts     *Receipts  // nil = /receipts returns an empty list
+	guard        *guard     // ban-risk limits; nil = off
+	sched        *Schedule  // scheduled sends; nil = off
+	history      *History   // message history; nil = off
+	callReply    string     // WHATSAPP_CALL_REPLY, which the spam check lets repeat
+	takeover     *takeover  // human takeover; nil = off
+	founders     []string   // WHATSAPP_FOUNDER_IDS: never paused or queued
+	approvals    *Approvals // WHATSAPP_APPROVAL queue; nil = off
 }
 
 func (s *Server) routes() http.Handler {
@@ -84,6 +87,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /send-poll", s.sendPoll)
 	mux.HandleFunc("POST /send-location", s.sendLocation)
 	mux.HandleFunc("GET /chat/{id}", s.chatInfo)
+	mux.HandleFunc("POST /chat/{id}/resume", s.resume)
 	mux.HandleFunc("GET /labels", s.labels)
 	mux.HandleFunc("POST /label", s.label)
 	mux.HandleFunc("GET /receipts", s.receiptsList)
@@ -95,6 +99,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /schedule", s.scheduleAdd)
 	mux.HandleFunc("GET /schedule", s.scheduleList)
 	mux.HandleFunc("DELETE /schedule/{id}", s.scheduleDelete)
+	mux.HandleFunc("GET /approvals", s.approvalList)
+	mux.HandleFunc("POST /approvals/{id}", s.approvalDecide)
 	return mux
 }
 
@@ -212,6 +218,10 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	risk, blocked := s.riskCheck(chatID, body.Message)
 	if blocked {
 		writeJSON(w, 200, map[string]any{"success": false, "error": "risk_blocked", "risk": risk, "chatId": chatID})
+		return
+	}
+	if s.needsApproval(r, chatID) {
+		s.queued(w, chatID, body.Message, body.ReplyTo)
 		return
 	}
 	if s.guarded(w, r, chatID) {

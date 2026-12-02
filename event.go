@@ -41,6 +41,7 @@ type BridgeEvent struct {
 	FromOwner         bool           `json:"fromOwner"`
 	AdContext         *AdContext     `json:"adContext,omitempty"`
 	Requeued          bool           `json:"requeued,omitempty"`
+	paused            bool           // chat is under human takeover: not handed out
 }
 
 type ReceiptKey struct {

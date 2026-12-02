@@ -49,8 +49,8 @@ components:
       properties:
         success: { type: boolean }
         messageId: { type: string }
-        error: { type: string, description: "e.g. opted_out, rate_limited, risk_blocked, not_connected, not_on_whatsapp" }
-        retryAfter: { type: integer, description: Seconds, with rate_limited }
+        error: { type: string, description: "e.g. opted_out, rate_limited, human_active, approval_required, risk_blocked, not_connected, not_on_whatsapp" }
+        retryAfter: { type: integer, description: Seconds, with rate_limited and human_active }
         risk: { type: array, items: { type: string }, description: "WHATSAPP_RISK reasons: same_text_many_chats, link_only_cold, shouting" }
     Message:
       type: object
@@ -280,6 +280,12 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ChatId" } }
       responses: { "200": { $ref: "#/components/responses/Json" } }
+  /chat/{id}/resume:
+    post:
+      summary: End a human takeover of this chat early (WHATSAPP_TAKEOVER_MIN)
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ChatId" } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
   /labels:
     get:
       summary: WhatsApp Business labels
@@ -459,7 +465,7 @@ paths:
     servers: [{ url: "http://127.0.0.1:3100" }]
     post:
       summary: Model Context Protocol (streamable HTTP, JSON-RPC 2.0)
-      description: "Tools: list_numbers, list_chats, read_chat, search_messages, send_text, send_media, react, schedule_send, list_scheduled, check_number, delivery_status, number_health."
+      description: "Tools: list_numbers, list_chats, read_chat, search_messages, send_text, send_media, react, schedule_send, list_scheduled, check_number, delivery_status, number_health, wait_for_message."
       requestBody:
         content:
           application/json:
@@ -467,6 +473,26 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Json" }
         "202": { description: Notification accepted }
+    get:
+      summary: "SSE stream: notifications/message for each new inbound message on the numbers this token can see"
+      responses: { "200": { description: "text/event-stream of JSON-RPC notifications" } }
+  /approvals:
+    get:
+      summary: Sends waiting for approval (WHATSAPP_APPROVAL), oldest first
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, sent, rejected, sending] } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
+  /approvals/{id}:
+    post:
+      summary: Approve, edit (send new text) or reject a pending send
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [action], properties: { action: { type: string, enum: [approve, edit, reject] }, message: { type: string } } }
+      responses: { "200": { $ref: "#/components/responses/Json" } }
   /openapi.yaml:
     servers: [{ url: "http://127.0.0.1:3100" }]
     get:

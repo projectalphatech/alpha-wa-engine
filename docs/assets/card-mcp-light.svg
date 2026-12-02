@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Built-in MCP server: 12 tools for Claude and other agents. No extra process">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Built-in MCP server: 13 tools for Claude and other agents. No extra process">
 <style>@keyframes pg{0%{r:6;opacity:1}100%{r:40;opacity:0}}#ping{animation:pg 2s ease-out infinite;opacity:0}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
 <rect x="1" y="1" width="438" height="148" rx="14" fill="#f6f8fa" stroke="#d0d7de"/>
 <g transform="translate(0 3)"><text x="70" y="86" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="44" font-weight="700" fill="#1f2328">{ }</text>
 <circle id="ping" cx="70" cy="72" r="8" fill="none" stroke="#1a9e4b" stroke-width="2"/>
 <circle cx="70" cy="72" r="4" fill="#1a9e4b"/></g>
 <text x="146" y="62" font-size="19" font-weight="700" fill="#1f2328">Built-in MCP server</text>
-<text x="146" y="90" font-size="14" fill="#59636e">12 tools for Claude and other</text>
+<text x="146" y="90" font-size="14" fill="#59636e">13 tools for Claude and other</text>
 <text x="146" y="110" font-size="14" fill="#59636e">agents. No extra process</text>
 </svg>

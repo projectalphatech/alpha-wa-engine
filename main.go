@@ -65,11 +65,14 @@ type config struct {
 	chunkDelay     time.Duration
 	sendTimeout    time.Duration
 	labels         bool
-	linkPreview    bool // WHATSAPP_LINK_PREVIEW=1: link cards on /send
-	rejectCalls    bool // WHATSAPP_REJECT_CALLS=1
-	historyDays    int  // WHATSAPP_HISTORY_DAYS: message history kept for /chats, /history and /mcp; 0 = off
+	linkPreview    bool   // WHATSAPP_LINK_PREVIEW=1: link cards on /send
+	rejectCalls    bool   // WHATSAPP_REJECT_CALLS=1
+	approval       string // WHATSAPP_APPROVAL=new_chats|all: /send waits for POST /approvals/{id}
+	takeoverMin    int    // WHATSAPP_TAKEOVER_MIN: owner phone send pauses the bot in that chat this long; 0 = off
+	historyDays    int    // WHATSAPP_HISTORY_DAYS: message history kept for /chats, /history and /mcp; 0 = off
 	transcribe     transcriber
-	callReply      string // WHATSAPP_CALL_REPLY: text sent after a rejected call
+	autoReply      autoReply // WHATSAPP_AUTOREPLY_*: answer new messages with an LLM
+	callReply      string    // WHATSAPP_CALL_REPLY: text sent after a rejected call
 	nora           noraCfg
 	guard          guardCfg
 	deafAfter      time.Duration // WHATSAPP_DEAF_HOURS; 0 = no deaf check
@@ -162,9 +165,12 @@ func buildConfig(c config, env getenv) config {
 	c.linkPreview = envOn(env, "WHATSAPP_LINK_PREVIEW")
 	c.rejectCalls = envOn(env, "WHATSAPP_REJECT_CALLS")
 	c.historyDays = envInt(env, "WHATSAPP_HISTORY_DAYS", 30)
+	c.takeoverMin = max(0, envInt(env, "WHATSAPP_TAKEOVER_MIN", 0))
+	c.approval = strings.TrimSpace(env("WHATSAPP_APPROVAL"))
 	c.transcribe = transcriber{url: env("WHATSAPP_TRANSCRIBE_URL"), key: env("WHATSAPP_TRANSCRIBE_KEY"),
 		model: envOr(env, "WHATSAPP_TRANSCRIBE_MODEL", "whisper-1")}
 	c.callReply = strings.TrimSpace(env("WHATSAPP_CALL_REPLY"))
+	c.autoReply = loadAutoReply(env)
 	c.nora = loadNora(env)
 	c.guard = loadGuard(env, c.nora.founders)
 	c.deafAfter = time.Duration(max(0, envInt(env, "WHATSAPP_DEAF_HOURS", 0))) * time.Hour
@@ -323,6 +329,16 @@ func handleEvent(evt any, s *Session) {
 			s.guard.inbound(*ev, time.Now())
 			s.record("message")
 			s.emit("messages.upsert", ev)
+			if !ev.paused && !ev.FromOwner {
+				inbound.pub(c.name, *ev)
+			}
+			if c.autoReply.wants(*ev, time.Now()) {
+				go func(ev BridgeEvent) {
+					if out, err := c.autoReply.run(s.history, s.routes, ev); err != nil || (out != nil && out["success"] != true) {
+						log.Printf("%s: autoreply %s: %v %v", c.session, ev.MessageID, err, out)
+					}
+				}(*ev)
+			}
 		}
 	}
 }
@@ -344,6 +360,11 @@ func onMessage(v *events.Message, c config, cli *whatsmeow.Client, wa *meow, inb
 		}
 		own := []string{bareUser(jidStr(cli.Store.GetJID())), bareUser(jidStr(cli.Store.GetLID()))}
 		selfChat := bareUser(chat) == own[0] || bareUser(chat) == own[1]
+		if !selfChat {
+			if end, ok := wa.takeover.mark(info.Timestamp, time.Now(), chat, jidStr(info.RecipientAlt)); ok && wa.onTakeover != nil {
+				wa.onTakeover(chat, end)
+			}
+		}
 		switch {
 		case c.mode == "bot" && c.forwardOwner && allowed(c, chat):
 			fromOwner = true
@@ -395,8 +416,10 @@ func onMessage(v *events.Message, c config, cli *whatsmeow.Client, wa *meow, inb
 			}
 		}
 	}
-	if err := inbox.Push(ev); err != nil {
-		log.Printf("ERROR inbox push: %v", err)
+	if ev.paused = wa.takeover.left(time.Now(), chat, jidStr(info.Sender), jidStr(info.SenderAlt)) > 0; !ev.paused {
+		if err := inbox.Push(ev); err != nil {
+			log.Printf("ERROR inbox push: %v", err)
+		}
 	}
 	journal(c.journal, ev)
 	return &ev

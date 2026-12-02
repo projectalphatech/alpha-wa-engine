@@ -57,7 +57,7 @@ type hook struct {
 }
 
 var hookEvents = map[string]bool{"messages.upsert": true, "message.status": true, "connection.update": true,
-	"qr.updated": true, "session.logout": true, "call": true, "ban.risk": true, "failover": true}
+	"qr.updated": true, "session.logout": true, "call": true, "ban.risk": true, "failover": true, "takeover": true}
 
 func (h hook) wants(event string) bool {
 	return len(h.Events) == 0 || slices.Contains(h.Events, event)
