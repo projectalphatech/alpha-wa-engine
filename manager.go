@@ -19,7 +19,6 @@ import (
 	"sync"
 	"time"
 
-	qrcode "github.com/skip2/go-qrcode"
 	"go.mau.fi/whatsmeow"
 	waLog "go.mau.fi/whatsmeow/util/log"
 )
@@ -341,7 +340,7 @@ func startPairing(s *Session, phone string) (string, error) {
 	png := filepath.Join(s.c.session, "qr.png")
 	write := func(item whatsmeow.QRChannelItem) {
 		if item.Event == "code" {
-			if err := qrcode.WriteFile(item.Code, qrcode.Medium, 512, png); err != nil {
+			if err := writeQRCard(item.Code, png); err != nil {
 				log.Printf("qr.png: %v", err)
 			}
 			s.emit("qr.updated", map[string]any{"available": true})

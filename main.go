@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -24,8 +25,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mdp/qrterminal/v3"
-	qrcode "github.com/skip2/go-qrcode"
 	"go.mau.fi/whatsmeow"
 	waCompanionReg "go.mau.fi/whatsmeow/proto/waCompanionReg"
 	"go.mau.fi/whatsmeow/store"
@@ -226,16 +225,16 @@ func main() {
 	}
 
 	if c.pairOnly {
-		s, err := openStore(c, logger)
+		// One result line, not library chatter.
+		log.SetOutput(io.Discard)
+		s, err := openStore(c, waLog.Noop)
 		if err != nil {
-			log.Fatalf("FATAL: %v", err)
+			os.Exit(pairOut.failed(err))
 		}
 		// The phone sends old chats right after linking; keep them (the manager is not running this number yet).
 		s.cli.AddEventHandler(func(evt any) {
 			if v, ok := evt.(*events.HistorySync); ok {
-				if n := s.history.Import(v.Data, time.Now()); n > 0 {
-					fmt.Printf("old chats: %d more messages saved\n", n)
-				}
+				historyMsgs.Add(int64(s.history.Import(v.Data, time.Now())))
 				lastHistory.Store(time.Now().UnixNano())
 			}
 		})
@@ -512,7 +511,7 @@ func journal(path string, ev BridgeEvent) {
 // pair links the number: 8-digit code when --pairing-phone is set, else a QR in the terminal.
 func pair(ctx context.Context, cli *whatsmeow.Client, c config) int {
 	if cli.Store.ID != nil {
-		fmt.Println("already paired:", cli.Store.ID.String())
+		pairOut.done("Already connected: " + cli.Store.ID.User)
 		return 0
 	}
 	// WhatsApp ends each QR session after ~2m20s. Like the Baileys bridge, start a new one
@@ -525,26 +524,25 @@ func pair(ctx context.Context, cli *whatsmeow.Client, c config) int {
 		}
 		cli.Disconnect()
 		if time.Now().After(deadline) {
-			fmt.Println("pairing: gave up after", pairWindow)
-			return 1
+			return pairOut.failed(fmt.Sprintf("QR not scanned in %v", pairWindow))
 		}
-		fmt.Println("pairing: QR expired, showing a new one")
 		time.Sleep(2 * time.Second)
 	}
 }
 
 const pairTimeout = -1
 
-// lastHistory is when the last history-sync blob arrived (unix nanos; 0 = none yet).
-var lastHistory atomic.Int64
+// lastHistory is when the last history-sync blob arrived (unix nanos; 0 = none yet);
+// historyMsgs counts the old messages saved while linking.
+var lastHistory, historyMsgs atomic.Int64
 
 // Old chats arrive in several blobs over a minute or two. Wait until none came for
 // historyQuiet (counted from the link when none came at all), at most historyMax.
 var historyQuiet, historyMax = 45 * time.Second, 10 * time.Minute
 
 func waitHistory(linked time.Time) {
-	fmt.Println("saving old chats from the phone; keep it online...")
 	for start := time.Now(); time.Since(start) < historyMax; time.Sleep(time.Second) {
+		pairOut.line(fmt.Sprintf("Linking… saving old chats (%d messages), keep the phone online", historyMsgs.Load()))
 		last := linked
 		if n := lastHistory.Load(); n > 0 {
 			last = time.Unix(0, n)
@@ -553,7 +551,6 @@ func waitHistory(linked time.Time) {
 			break
 		}
 	}
-	fmt.Println("old chats: done")
 }
 
 var pairWindow = 15 * time.Minute
@@ -563,53 +560,49 @@ func pairOnce(ctx context.Context, cli *whatsmeow.Client, c config) int {
 	askHistory(c.historyDays)
 	qr, err := cli.GetQRChannel(ctx)
 	if err != nil {
-		fmt.Println("ERROR:", err)
-		return 1
+		return pairOut.failed(err)
 	}
 	if err := cli.Connect(); err != nil {
-		fmt.Println("ERROR:", err)
-		return 1
+		return pairOut.failed(err)
 	}
 	if c.pairingPhone != "" {
 		code, err := cli.PairPhone(ctx, c.pairingPhone, true, whatsmeow.PairClientChrome, "Chrome (Linux)")
 		if err != nil {
-			fmt.Println("ERROR:", err)
-			return 1
+			return pairOut.failed(err)
 		}
-		fmt.Println("Pairing code:", code, "(WhatsApp > Linked devices > Link with phone number)")
+		pairOut.block("Pairing code: " + code + "  (WhatsApp > Linked devices > Link with phone number)\n")
 	}
 	for item := range qr {
 		switch item.Event {
 		case "code":
 			if c.pairingPhone == "" {
 				// qr.png beside the session: lets someone scan from a screen when the terminal isn't theirs.
-				if err := qrcode.WriteFile(item.Code, qrcode.Medium, 512, filepath.Join(c.session, "qr.png")); err != nil {
-					fmt.Println("qr.png:", err)
-				}
-				qrterminal.GenerateHalfBlock(item.Code, qrterminal.L, os.Stdout)
-				fmt.Println("Scan with WhatsApp > Linked devices > Link a device")
+				_ = writeQRCard(item.Code, filepath.Join(c.session, "qr.png"))
+				pairOut.qr(item.Code)
 			}
 		case "success":
+			pairOut.line("Linking…")
 			// Stay connected briefly so the first app-state sync and prekey upload finish.
 			time.Sleep(10 * time.Second)
 			writeCredsMarker(c.session, cli.Store.ID.String())
-			fmt.Println("paired:", cli.Store.ID.String())
+			msg := "✅ Connected successfully: " + cli.Store.ID.User
 			if c.historyDays > 0 {
 				waitHistory(time.Now())
+				msg += fmt.Sprintf(", %d old messages saved", historyMsgs.Load())
 			}
 			cli.Disconnect()
+			pairOut.done(msg)
 			return 0
 		default:
-			fmt.Println("pairing:", item.Event, item.Error)
 			if item.Event == "timeout" {
 				return pairTimeout
 			}
 			if item.Error != nil {
-				return 1
+				return pairOut.failed(fmt.Sprintf("%s: %v", item.Event, item.Error))
 			}
 		}
 	}
-	return 1
+	return pairOut.failed("WhatsApp closed the link")
 }
 
 // exitWithParent stops an orphaned engine: Hermes only kills `node` processes on its port,
