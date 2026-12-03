@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Tappable menus: the agent sends a plain numbered menu, the customer sees reply buttons, taps one, and the tap comes back as a normal text message.">
+<style>.a{animation-duration:10s;animation-iteration-count:infinite;animation-timing-function:ease-out;transform-box:fill-box}@keyframes bub{0%,18%{opacity:0;transform:translateY(10px)}21%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes b1{0%,22%{opacity:0;transform:translateY(10px)}25%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes b2{0%,25%{opacity:0;transform:translateY(10px)}28%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes b3{0%,28%{opacity:0;transform:translateY(10px)}31%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes hit{0%,46%{opacity:0}48%{opacity:1}58%,100%{opacity:0}}@keyframes rip{0%,46%{r:4;opacity:0}47%{r:4;opacity:.9}58%,100%{r:34;opacity:0}}@keyframes rep{0%,58%{opacity:0;transform:translateY(10px)}61%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}@keyframes hook{0%,66%{opacity:0;transform:translateY(10px)}69%,94%{opacity:1;transform:none}100%{opacity:0;transform:none}}#bub{animation-name:bub}#b1{animation-name:b1}#b2{animation-name:b2}#b3{animation-name:b3}#hit{animation-name:hit;opacity:0}#rip{animation-name:rip;opacity:0}#rep{animation-name:rep}#hook{animation-name:hook}@keyframes flow{to{stroke-dashoffset:-32}}.f{stroke-dasharray:6 10;animation:flow 1.2s linear infinite}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect width="1280" height="420" rx="16" fill="#0d1117"/>
+<rect x="40" y="60" width="560" height="300" rx="16" fill="#161b22" stroke="#30363d"/>
+<text x="72" y="100" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="14" fill="#8b949e">POST /n/shop/send  ·  message:</text>
+<text x="72" y="146" font-size="19" font-weight="600" fill="#e6edf3">Hi! What can we help with?</text>
+<rect x="72" y="170" width="24" height="24" rx="6" fill="#21262d" stroke="#30363d"/><text x="84" y="187" text-anchor="middle" font-size="13" font-weight="700" fill="#e6edf3">1</text><text x="108" y="188" font-size="17" fill="#e6edf3">Website</text><rect x="72" y="206" width="24" height="24" rx="6" fill="#21262d" stroke="#30363d"/><text x="84" y="223" text-anchor="middle" font-size="13" font-weight="700" fill="#e6edf3">2</text><text x="108" y="224" font-size="17" fill="#e6edf3">WhatsApp agent</text><rect x="72" y="242" width="24" height="24" rx="6" fill="#21262d" stroke="#30363d"/><text x="84" y="259" text-anchor="middle" font-size="13" font-weight="700" fill="#e6edf3">3</text><text x="108" y="260" font-size="17" fill="#e6edf3">CRM</text>
+<text x="72" y="320" font-size="14" fill="#8b949e">Plain numbered text in. Reply buttons out.</text>
+<text x="72" y="340" font-size="14" fill="#8b949e">If buttons fail, it goes out as the same text.</text>
+<path d="M600 210 L 740 210" fill="none" stroke="#30363d" stroke-width="2"/>
+<path class="f" d="M600 210 L 740 210" fill="none" stroke="#25d366" stroke-width="2"/>
+<text x="670" y="196" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="12" fill="#8b949e">WHATSAPP_MENU=1</text>
+<rect x="740" y="30" width="500" height="360" rx="18" fill="#161b22" stroke="#30363d"/>
+<circle cx="776" cy="68" r="16" fill="#25d366"/>
+<text x="776" y="73" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">S</text>
+<text x="802" y="64" font-size="15" font-weight="600" fill="#e6edf3">Shop</text>
+<text x="802" y="82" font-size="12" fill="#8b949e">+1 555 0100 · customer's phone</text>
+<line x1="740" y1="102" x2="1240" y2="102" stroke="#30363d"/>
+<g id="bub" class="a"><rect x="930" y="118" width="286" height="44" rx="10" fill="#005c4b"/>
+  <text x="946" y="146" font-size="15" fill="#e9fdf4">Hi! What can we help with?</text></g>
+<g id="b1" class="a"><rect x="930" y="168" width="286" height="34" rx="9" fill="#202c33" stroke="#30363d"/><text x="1073" y="190" text-anchor="middle" font-size="15" font-weight="600" fill="#25d366">↩ Website</text></g><g id="b2" class="a"><rect x="930" y="206" width="286" height="34" rx="9" fill="#202c33" stroke="#30363d"/><text x="1073" y="228" text-anchor="middle" font-size="15" font-weight="600" fill="#25d366">↩ WhatsApp agent</text></g><g id="b3" class="a"><rect x="930" y="244" width="286" height="34" rx="9" fill="#202c33" stroke="#30363d"/><text x="1073" y="266" text-anchor="middle" font-size="15" font-weight="600" fill="#25d366">↩ CRM</text></g>
+<rect id="hit" x="930" y="206" width="286" height="34" rx="9" fill="#25d36633" stroke="#25d366"/>
+<circle id="rip" cx="1073" cy="223" r="4" fill="none" stroke="#25d366" stroke-width="3"/>
+<g id="rep" class="a"><rect x="764" y="292" width="162" height="40" rx="10" fill="#202c33" stroke="#30363d"/>
+  <text x="778" y="317" font-size="15" fill="#e9edef">WhatsApp agent</text></g>
+<g id="hook" class="a"><rect x="944" y="300" width="272" height="24" rx="12" fill="#21262d" stroke="#30363d"/>
+  <text x="1080" y="316" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="12" fill="#8b949e">→ text · menuReply · buttons</text></g>
+<text x="764" y="368" font-size="12" fill="#8b949e">The tap reaches your app or agent as a normal text message.</text>
+</svg>

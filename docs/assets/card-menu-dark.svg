@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Tappable menus: Polls or reply buttons. Taps come back as plain text">
+<style>@keyframes pk{0%,40%{opacity:0}50%,85%{opacity:1}100%{opacity:0}}#pick{animation:pk 3s infinite}@keyframes tp{0%,35%{r:5;opacity:0}45%{r:5;opacity:1}60%,100%{r:14;opacity:0}}#tap{animation:tp 3s infinite;opacity:0}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect x="1" y="1" width="438" height="148" rx="14" fill="#161b22" stroke="#30363d"/>
+<g transform="translate(0 3)"><rect x="26" y="38" width="88" height="18" rx="6" fill="#21262d" stroke="#30363d"/><rect x="38" y="45" width="44" height="4" rx="2" fill="#25d366"/><rect x="26" y="62" width="88" height="18" rx="6" fill="#21262d" stroke="#30363d"/><rect x="38" y="69" width="36" height="4" rx="2" fill="#25d366"/><rect x="26" y="86" width="88" height="18" rx="6" fill="#21262d" stroke="#30363d"/><rect x="38" y="93" width="28" height="4" rx="2" fill="#25d366"/><rect id="pick" x="26" y="62" width="88" height="18" rx="6" fill="#25d36633" stroke="#25d366" stroke-width="2"/><circle id="tap" cx="96" cy="71" r="5" fill="#25d366"/></g>
+<text x="146" y="62" font-size="19" font-weight="700" fill="#e6edf3">Tappable menus</text>
+<text x="146" y="90" font-size="14" fill="#8b949e">Polls or reply buttons. Taps</text>
+<text x="146" y="110" font-size="14" fill="#8b949e">come back as plain text</text>
+</svg>
