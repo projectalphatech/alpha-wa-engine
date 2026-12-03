@@ -105,7 +105,7 @@ func openStore(c config, logger waLog.Logger) (*Session, error) {
 	s.guard = newGuard(c.guard, c.journal, s.wa.receipts)
 	s.initWarmup(s.cli.Store.ID != nil)
 	srv := &Server{wa: s.wa, inbox: s.inbox, scriptHash: c.scriptHash, session: c.session, readReceipts: c.readReceipts,
-		maxLen: c.maxLen, chunkDelay: c.chunkDelay, linkPreview: c.linkPreview, sendTimeout: c.sendTimeout, start: time.Now(),
+		maxLen: c.maxLen, chunkDelay: c.chunkDelay, linkPreview: c.linkPreview, menuButtons: c.menuButtons, sendTimeout: c.sendTimeout, start: time.Now(),
 		labelsOn: c.labels, labelsFile: filepath.Join(c.session, "labels.json"), rules: s.rules, receipts: s.wa.receipts,
 		guard: s.guard, sched: s.sched, history: s.history, callReply: c.callReply,
 		takeover: s.wa.takeover, founders: c.nora.founders, approvals: approvals}

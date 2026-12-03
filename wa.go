@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -12,6 +15,7 @@ import (
 
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/appstate"
+	waBinary "go.mau.fi/whatsmeow/binary"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -45,12 +49,12 @@ func parseChat(id string) (types.JID, error) {
 	return j, nil
 }
 
-func (m *meow) send(ctx context.Context, chatID string, msg *waE2E.Message) (string, error) {
+func (m *meow) send(ctx context.Context, chatID string, msg *waE2E.Message, extra ...whatsmeow.SendRequestExtra) (string, error) {
 	to, err := parseChat(chatID)
 	if err != nil {
 		return "", err
 	}
-	resp, err := m.cli.SendMessage(ctx, to, msg)
+	resp, err := m.cli.SendMessage(ctx, to, msg, extra...)
 	if err != nil {
 		return "", err
 	}
@@ -139,6 +143,39 @@ func (m *meow) SendPoll(ctx context.Context, chatID, question string, options []
 		m.polls.Store(id, options)
 	}
 	return id, err
+}
+
+// SendMenu sends one native-flow quick_reply button per option. Button ids are the option
+// text, so a tap maps back without state. Tested live 2026-12-03: quick_reply renders on the
+// phone and Web and taps arrive; single_select, ListMessage and view-once did not load.
+func (m *meow) SendMenu(ctx context.Context, chatID, style, text, title string, options []string) (string, error) {
+	var buttons []*waE2E.InteractiveMessage_NativeFlowMessage_NativeFlowButton
+	for _, o := range options {
+		p, _ := json.Marshal(map[string]string{"display_text": o, "id": o})
+		buttons = append(buttons, &waE2E.InteractiveMessage_NativeFlowMessage_NativeFlowButton{
+			Name: proto.String("quick_reply"), ButtonParamsJSON: proto.String(string(p))})
+	}
+	var header *waE2E.InteractiveMessage_Header
+	if title != "" {
+		header = &waE2E.InteractiveMessage_Header{Title: proto.String(title), HasMediaAttachment: proto.Bool(false)}
+	}
+	msg := &waE2E.Message{InteractiveMessage: &waE2E.InteractiveMessage{
+		Header: header,
+		Body:   &waE2E.InteractiveMessage_Body{Text: proto.String(orDefault(text, orDefault(title, "👇")))},
+		InteractiveMessage: &waE2E.InteractiveMessage_NativeFlowMessage_{NativeFlowMessage: &waE2E.InteractiveMessage_NativeFlowMessage{
+			Buttons: buttons, MessageParamsJSON: proto.String("{}"), MessageVersion: proto.Int32(1)}}}}
+	// <biz> shape from whatsmeow PR #1235 (measured to render; the bare node gets ack 479).
+	decision := make([]byte, 20)
+	_, _ = rand.Read(decision)
+	biz := []waBinary.Node{{Tag: "biz",
+		Attrs: waBinary.Attrs{"actual_actors": "2", "host_storage": "2", "privacy_mode_ts": strconv.FormatInt(time.Now().Unix(), 10)},
+		Content: []waBinary.Node{
+			{Tag: "interactive", Attrs: waBinary.Attrs{"type": "native_flow", "v": "1"},
+				Content: []waBinary.Node{{Tag: "native_flow", Attrs: waBinary.Attrs{"v": "9", "name": "mixed"}}}},
+			{Tag: "quality_control", Attrs: waBinary.Attrs{"decision_id": hex.EncodeToString(decision), "source_type": "third_party"},
+				Content: []waBinary.Node{{Tag: "decision_source", Attrs: waBinary.Attrs{"value": "df"}}}},
+		}}}
+	return m.send(ctx, chatID, msg, whatsmeow.SendRequestExtra{AdditionalNodes: &biz})
 }
 
 func (m *meow) SendLocation(ctx context.Context, chatID string, lat, lng float64, name, address string) (string, error) {

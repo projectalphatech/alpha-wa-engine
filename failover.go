@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var failoverPaths = map[string]bool{"/send": true, "/send-media": true, "/send-poll": true, "/send-location": true, "/send-contact": true}
+var failoverPaths = map[string]bool{"/send": true, "/send-media": true, "/send-poll": true, "/send-menu": true, "/send-location": true, "/send-contact": true}
 
 // down: the number cannot send for a while (a plain reconnect is not down; schedules retry it).
 func (s *Session) down() bool {
