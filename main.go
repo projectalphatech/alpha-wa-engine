@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"github.com/mdp/qrterminal/v3"
-	qrcode "github.com/skip2/go-qrcode"
 	"go.mau.fi/whatsmeow"
 	waCompanionReg "go.mau.fi/whatsmeow/proto/waCompanionReg"
 	"go.mau.fi/whatsmeow/store"
@@ -583,7 +582,7 @@ func pairOnce(ctx context.Context, cli *whatsmeow.Client, c config) int {
 		case "code":
 			if c.pairingPhone == "" {
 				// qr.png beside the session: lets someone scan from a screen when the terminal isn't theirs.
-				if err := qrcode.WriteFile(item.Code, qrcode.Medium, 512, filepath.Join(c.session, "qr.png")); err != nil {
+				if err := writeQRCard(item.Code, filepath.Join(c.session, "qr.png")); err != nil {
 					fmt.Println("qr.png:", err)
 				}
 				qrterminal.GenerateHalfBlock(item.Code, qrterminal.L, os.Stdout)

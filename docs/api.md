@@ -59,7 +59,7 @@ A 1:1 chat that arrives under a `@lid` id is merged with its phone id once a mes
 | `PUT /sessions/{id}` `{"session","mode","env"}` | register or update a number. `session` is an absolute folder, `mode` is `bot` or `self-chat` |
 | `DELETE /sessions/{id}` | disconnect and forget; the login stays on disk |
 | `POST /sessions/{id}/pair` `{"phone"?}` | start linking; returns an 8-digit code when `phone` is given |
-| `GET /sessions/{id}/qr` | current QR as PNG |
+| `GET /sessions/{id}/qr` | current QR as a PNG card (Project Alpha logo, code with a small badge, scan path) |
 | `GET /sessions/{id}/messages` | last 10 inbound messages |
 | `GET` / `PUT /sessions/{id}/webhooks` `{"urls":[...]}` | list or replace webhooks (up to 5); an entry is a URL or `{"url","events":[...]}` |
 | `PUT /sessions/{id}/standby` `{"standby"}` | set a standby number (below); `""` clears it |
