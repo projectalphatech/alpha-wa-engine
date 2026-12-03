@@ -32,7 +32,7 @@ Stickers: `/send-media` with `"mediaType":"sticker"`. WebP is sent as is; PNG an
 
 ## History
 
-Every message in and out is kept in `engine.db` for `WHATSAPP_HISTORY_DAYS` days (default 30, `0` = off).
+Every message in and out is kept in `engine.db` for `WHATSAPP_HISTORY_DAYS` days (default 180, `0` = off). When a number links (QR or code), the phone sends its older chats and they are stored here with their original times, up to the same number of days. They are history only: never handed out on `/messages`, sent to webhooks or auto-replied.
 
 | Request | Does |
 |---|---|

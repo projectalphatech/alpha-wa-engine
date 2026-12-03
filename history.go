@@ -1,7 +1,8 @@
 package main
 
 // Message history in engine.db, so agents (and /mcp) can list chats, read a chat and search.
-// Inbound comes from handleEvent, outbound from meow.send. Kept WHATSAPP_HISTORY_DAYS days.
+// Inbound comes from handleEvent, outbound from meow.send, older chats from the history sync
+// the phone sends when a device links. Kept WHATSAPP_HISTORY_DAYS days.
 
 import (
 	"database/sql"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waHistorySync"
+	"go.mau.fi/whatsmeow/types/events"
 )
 
 const historySchema = `CREATE TABLE IF NOT EXISTS alpha_messages (
@@ -121,6 +124,60 @@ func outText(m *waE2E.Message) (string, string) {
 		return "poll", m.GetPollCreationMessageV3().GetName()
 	}
 	return "other", ""
+}
+
+// Import stores the chats the phone sends right after a device links (history sync).
+// History only: nothing here reaches /messages, webhooks, rules or auto-reply.
+func (h *History) Import(data *waHistorySync.HistorySync, now time.Time) {
+	if h == nil || data == nil {
+		return
+	}
+	chats, n := 0, 0
+	for _, conv := range data.GetConversations() {
+		chat := conv.GetID()
+		if strings.HasSuffix(chat, "@lid") && strings.HasSuffix(conv.GetPnJID(), "@s.whatsapp.net") {
+			_, _ = h.db.Exec(`INSERT OR REPLACE INTO alpha_chat_twins (lid, pn) VALUES (?, ?)`, chat, conv.GetPnJID())
+		}
+		chat = h.canon(chat)
+		if k := h.importConv(chat, conv.GetMessages(), now); k > 0 {
+			chats, n = chats+1, n+k
+		}
+	}
+	if n > 0 {
+		log.Printf("history import: %d chats, %d messages", chats, n)
+	}
+}
+
+func (h *History) importConv(chat string, msgs []*waHistorySync.HistorySyncMsg, now time.Time) int {
+	oldest, n := now.Add(-h.keep).Unix(), 0
+	group := strings.HasSuffix(chat, "@g.us")
+	for _, hm := range msgs {
+		w := hm.GetMessage()
+		at := int64(w.GetMessageTimestamp())
+		if w.GetMessage() == nil || at < oldest {
+			continue
+		}
+		msg := (&events.Message{RawMessage: w.GetMessage()}).UnwrapRaw().Message
+		t, body := outText(msg)
+		if t == "other" {
+			continue // protocol messages, reactions, edits: not chat lines
+		}
+		fromMe, sender := w.GetKey().GetFromMe(), ""
+		switch {
+		case fromMe:
+		case group:
+			sender = w.GetKey().GetParticipant()
+			if sender == "" {
+				sender = w.GetParticipant()
+			}
+		default:
+			sender = chat
+		}
+		h.add(HistoryMessage{ID: w.GetKey().GetID(), ChatID: chat, Sender: sender, Name: w.GetPushName(),
+			FromMe: fromMe, At: at, Type: t, Body: body})
+		n++
+	}
+	return n
 }
 
 func (h *History) prune(now time.Time) {

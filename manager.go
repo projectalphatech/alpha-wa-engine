@@ -330,6 +330,7 @@ func (m *Manager) freshForPairing(id string) (*managed, int, string) {
 // startPairing keeps qr.png in the session folder current until the QR channel closes.
 // After success whatsmeow reconnects by itself and the Connected event writes creds.json.
 func startPairing(s *Session, phone string) (string, error) {
+	askHistory(s.c.historyDays)
 	qr, err := s.cli.GetQRChannel(context.Background())
 	if err != nil {
 		return "", err

@@ -166,7 +166,7 @@ func buildConfig(c config, env getenv) config {
 	c.linkPreview = envOn(env, "WHATSAPP_LINK_PREVIEW")
 	c.menuButtons = envOn(env, "WHATSAPP_MENU")
 	c.rejectCalls = envOn(env, "WHATSAPP_REJECT_CALLS")
-	c.historyDays = envInt(env, "WHATSAPP_HISTORY_DAYS", 30)
+	c.historyDays = envInt(env, "WHATSAPP_HISTORY_DAYS", 180)
 	c.takeoverMin = max(0, envInt(env, "WHATSAPP_TAKEOVER_MIN", 0))
 	c.approval = strings.TrimSpace(env("WHATSAPP_APPROVAL"))
 	c.transcribe = transcriber{url: env("WHATSAPP_TRANSCRIBE_URL"), key: env("WHATSAPP_TRANSCRIBE_KEY"),
@@ -321,6 +321,8 @@ func handleEvent(evt any, s *Session) {
 			s.emit("message.status", map[string]any{"id": id, "chatId": jidStr(v.Chat), "status": kind,
 				"at": v.Timestamp.UnixMilli()})
 		}
+	case *events.HistorySync:
+		s.history.Import(v.Data, time.Now())
 	case *events.CallOffer:
 		go s.onCall(v)
 	case *events.Message:
@@ -503,6 +505,31 @@ func pair(ctx context.Context, cli *whatsmeow.Client, c config) int {
 		fmt.Println("already paired:", cli.Store.ID.String())
 		return 0
 	}
+	// WhatsApp ends each QR session after ~2m20s. Like the Baileys bridge, start a new one
+	// until someone links or the deadline passes, so a slow or remote scan still works.
+	deadline := time.Now().Add(pairWindow)
+	for {
+		res := pairOnce(ctx, cli, c)
+		if res != pairTimeout {
+			return res
+		}
+		cli.Disconnect()
+		if time.Now().After(deadline) {
+			fmt.Println("pairing: gave up after", pairWindow)
+			return 1
+		}
+		fmt.Println("pairing: QR expired, showing a new one")
+		time.Sleep(2 * time.Second)
+	}
+}
+
+const pairTimeout = -1
+
+var pairWindow = 15 * time.Minute
+
+// pairOnce runs one QR (or code) session: 0 paired, 1 error, pairTimeout when it expired unscanned.
+func pairOnce(ctx context.Context, cli *whatsmeow.Client, c config) int {
+	askHistory(c.historyDays)
 	qr, err := cli.GetQRChannel(ctx)
 	if err != nil {
 		fmt.Println("ERROR:", err)
@@ -540,7 +567,10 @@ func pair(ctx context.Context, cli *whatsmeow.Client, c config) int {
 			return 0
 		default:
 			fmt.Println("pairing:", item.Event, item.Error)
-			if item.Event == "timeout" || item.Error != nil {
+			if item.Event == "timeout" {
+				return pairTimeout
+			}
+			if item.Error != nil {
 				return 1
 			}
 		}
@@ -557,5 +587,16 @@ func exitWithParent() {
 			log.Printf("parent %d gone, exiting", parent)
 			os.Exit(0)
 		}
+	}
+}
+
+// askHistory sets how many days of old chats the phone sends when this device links.
+// WhatsApp reads it only at link time; 0 (history off) asks for none beyond the default.
+func askHistory(days int) {
+	full := days > 0
+	store.DeviceProps.RequireFullSync = &full
+	if full {
+		d := uint32(days)
+		store.DeviceProps.HistorySyncConfig.FullSyncDaysLimit = &d
 	}
 }

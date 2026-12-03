@@ -213,6 +213,8 @@ CARDS = [
     ("multi", "Many numbers, one process", "Live dashboard with QR linking,", "per-number API keys"),
     ("menu", "Tappable menus", "Polls or reply buttons. Taps", "come back as plain text"),
     ("human", "Human in charge", "Owner takeover, approval queue,", "no-code auto-reply"),
+    ("history", "Old chats come with it", "Linking imports the last 6 months", "into history, /chats and MCP"),
+    ("voice", "Voice notes to text", "Any Whisper-style endpoint.", "Your agent reads what was said"),
 ]
 
 
@@ -249,6 +251,14 @@ def card(t, key, title, l1, l2):
 <g id="knob"><circle cx="96" cy="74" r="15" fill="{g}"/></g>
 <text x="44" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="{T["text"]}">AI</text>
 <text x="96" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="{T["text"]}">you</text>''',
+        "history": f'<rect x="20" y="52" width="40" height="40" rx="6" fill="{T["chip"]}" stroke="{ln}"/>'
+            + "".join(f'<rect x="{26 + (i % 3) * 10}" y="{58 + (i // 3) * 10}" width="8" height="8" rx="1" fill="{T["text"]}"/>'
+                      for i in (0, 2, 4, 6, 7, 8))
+            + "".join(f'<g class="hb h{i}"><rect x="70" y="{40 + i * 22}" width="{50 - i * 10}" height="16" rx="6" fill="{T["inb"] if i != 1 else T["outb"]}" stroke="{ln}"/></g>'
+                      for i in range(3)),
+        "voice": "".join(f'<rect class="vb v{i}" x="{24 + i * 14}" y="54" width="8" height="40" rx="4" fill="{g}"/>' for i in range(4))
+            + f'<rect x="84" y="62" width="34" height="5" rx="2.5" fill="{T["text"]}" opacity=".7"/>'
+              f'<rect id="vt" x="84" y="76" width="26" height="5" rx="2.5" fill="{T["text"]}" opacity=".7"/>',
     }[key]
     css = {
         "guard": "@keyframes sw{0%,100%{transform:rotate(-38deg)}50%{transform:rotate(-12deg)}}"
@@ -263,6 +273,12 @@ def card(t, key, title, l1, l2):
                 "@keyframes tp{0%,35%{r:5;opacity:0}45%{r:5;opacity:1}60%,100%{r:14;opacity:0}}#tap{animation:tp 3s infinite;opacity:0}",
         "human": "@keyframes kn{0%,40%{transform:translateX(-52px)}50%,90%{transform:none}100%{transform:translateX(-52px)}}"
                  "#knob{animation:kn 4s ease-in-out infinite}",
+        "history": "@keyframes dr{0%,8%{opacity:0;transform:translateY(-14px)}22%,88%{opacity:1;transform:none}100%{opacity:0}}"
+                   ".hb{animation:dr 4s ease-out infinite both}.h1{animation-delay:.4s}.h2{animation-delay:.8s}",
+        "voice": "@keyframes vb{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}"
+                 ".vb{transform-box:fill-box;transform-origin:center;animation:vb 1.2s ease-in-out infinite}"
+                 ".v1{animation-delay:.2s}.v2{animation-delay:.4s}.v3{animation-delay:.6s}"
+                 "@keyframes vt{0%,40%{opacity:0}55%,90%{opacity:.7}100%{opacity:0}}#vt{animation:vt 2.4s infinite}",
     }[key]
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="{SANS}" role="img" aria-label="{title}: {l1} {l2}">
 <style>{css}{REDUCE}</style>

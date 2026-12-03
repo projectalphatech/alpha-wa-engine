@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Voice notes to text: Any Whisper-style endpoint. Your agent reads what was said">
+<style>@keyframes vb{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}.vb{transform-box:fill-box;transform-origin:center;animation:vb 1.2s ease-in-out infinite}.v1{animation-delay:.2s}.v2{animation-delay:.4s}.v3{animation-delay:.6s}@keyframes vt{0%,40%{opacity:0}55%,90%{opacity:.7}100%{opacity:0}}#vt{animation:vt 2.4s infinite}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect x="1" y="1" width="438" height="148" rx="14" fill="#161b22" stroke="#30363d"/>
+<g transform="translate(0 3)"><rect class="vb v0" x="24" y="54" width="8" height="40" rx="4" fill="#25d366"/><rect class="vb v1" x="38" y="54" width="8" height="40" rx="4" fill="#25d366"/><rect class="vb v2" x="52" y="54" width="8" height="40" rx="4" fill="#25d366"/><rect class="vb v3" x="66" y="54" width="8" height="40" rx="4" fill="#25d366"/><rect x="84" y="62" width="34" height="5" rx="2.5" fill="#e6edf3" opacity=".7"/><rect id="vt" x="84" y="76" width="26" height="5" rx="2.5" fill="#e6edf3" opacity=".7"/></g>
+<text x="146" y="62" font-size="19" font-weight="700" fill="#e6edf3">Voice notes to text</text>
+<text x="146" y="90" font-size="14" fill="#8b949e">Any Whisper-style endpoint.</text>
+<text x="146" y="110" font-size="14" fill="#8b949e">Your agent reads what was said</text>
+</svg>

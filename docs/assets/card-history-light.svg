@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Old chats come with it: Linking imports the last 6 months into history, /chats and MCP">
+<style>@keyframes dr{0%,8%{opacity:0;transform:translateY(-14px)}22%,88%{opacity:1;transform:none}100%{opacity:0}}.hb{animation:dr 4s ease-out infinite both}.h1{animation-delay:.4s}.h2{animation-delay:.8s}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect x="1" y="1" width="438" height="148" rx="14" fill="#f6f8fa" stroke="#d0d7de"/>
+<g transform="translate(0 3)"><rect x="20" y="52" width="40" height="40" rx="6" fill="#eaeef2" stroke="#d0d7de"/><rect x="26" y="58" width="8" height="8" rx="1" fill="#1f2328"/><rect x="46" y="58" width="8" height="8" rx="1" fill="#1f2328"/><rect x="36" y="68" width="8" height="8" rx="1" fill="#1f2328"/><rect x="26" y="78" width="8" height="8" rx="1" fill="#1f2328"/><rect x="36" y="78" width="8" height="8" rx="1" fill="#1f2328"/><rect x="46" y="78" width="8" height="8" rx="1" fill="#1f2328"/><g class="hb h0"><rect x="70" y="40" width="50" height="16" rx="6" fill="#ffffff" stroke="#d0d7de"/></g><g class="hb h1"><rect x="70" y="62" width="40" height="16" rx="6" fill="#d9fdd3" stroke="#d0d7de"/></g><g class="hb h2"><rect x="70" y="84" width="30" height="16" rx="6" fill="#ffffff" stroke="#d0d7de"/></g></g>
+<text x="146" y="62" font-size="19" font-weight="700" fill="#1f2328">Old chats come with it</text>
+<text x="146" y="90" font-size="14" fill="#59636e">Linking imports the last 6 months</text>
+<text x="146" y="110" font-size="14" fill="#59636e">into history, /chats and MCP</text>
+</svg>

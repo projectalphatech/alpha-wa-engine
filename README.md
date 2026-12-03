@@ -27,6 +27,7 @@ docker run -d -p 127.0.0.1:3100:3100 -v wa:/data -e ALPHA_WA_ADMIN_TOKEN=$TOKEN 
   ghcr.io/projectalphatech/alpha-wa-engine
 
 # Register a number, then open http://127.0.0.1:3100/dashboard, paste the token and scan the QR.
+# Linking also imports the last 6 months of chats into history.
 curl -sX PUT localhost:3100/sessions/shop -H "$AUTH" -d '{"session":"/data/shop","mode":"bot"}'
 
 # Send.
@@ -88,12 +89,16 @@ Send a menu people tap instead of type. A tap comes back as a plain text message
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-menu-dark.svg"><img src="docs/assets/card-menu-light.svg" alt="Tappable menus: polls or reply buttons; taps come back as plain text" width="100%"></picture></td>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-human-dark.svg"><img src="docs/assets/card-human-light.svg" alt="Human in charge: owner takeover, approval queue, no-code auto-reply" width="100%"></picture></td>
 </tr>
+<tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-history-dark.svg"><img src="docs/assets/card-history-light.svg" alt="Old chats come with it: linking by QR imports the last 6 months into history, /chats and MCP" width="100%"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-voice-dark.svg"><img src="docs/assets/card-voice-light.svg" alt="Voice notes to text through any Whisper-style endpoint" width="100%"></picture></td>
+</tr>
 </table>
 
 And the basics, done properly:
 
 - **Durable inbox.** Inbound messages stay in SQLite until a client takes them, so a crash loses nothing.
-- **Message history and search** for every chat, kept 30 days by default.
+- **Message history and search** for every chat, kept 180 days by default. Linking a number imports its last 6 months of chats.
 - **Every message type** in and out: text, media, voice notes with waveforms, stickers, polls, locations, contacts, reactions, edits, deletes.
 - **Signed webhooks** (HMAC-SHA256) with retries and per-URL event filters.
 - **Link cards** with title, description and thumbnail, fetched safely.
