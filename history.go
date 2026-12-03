@@ -128,9 +128,9 @@ func outText(m *waE2E.Message) (string, string) {
 
 // Import stores the chats the phone sends right after a device links (history sync).
 // History only: nothing here reaches /messages, webhooks, rules or auto-reply.
-func (h *History) Import(data *waHistorySync.HistorySync, now time.Time) {
+func (h *History) Import(data *waHistorySync.HistorySync, now time.Time) int {
 	if h == nil || data == nil {
-		return
+		return 0
 	}
 	chats, n := 0, 0
 	for _, conv := range data.GetConversations() {
@@ -146,6 +146,7 @@ func (h *History) Import(data *waHistorySync.HistorySync, now time.Time) {
 	if n > 0 {
 		log.Printf("history import: %d chats, %d messages", chats, n)
 	}
+	return n
 }
 
 func (h *History) importConv(chat string, msgs []*waHistorySync.HistorySyncMsg, now time.Time) int {

@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -229,6 +230,15 @@ func main() {
 		if err != nil {
 			log.Fatalf("FATAL: %v", err)
 		}
+		// The phone sends old chats right after linking; keep them (the manager is not running this number yet).
+		s.cli.AddEventHandler(func(evt any) {
+			if v, ok := evt.(*events.HistorySync); ok {
+				if n := s.history.Import(v.Data, time.Now()); n > 0 {
+					fmt.Printf("old chats: %d more messages saved\n", n)
+				}
+				lastHistory.Store(time.Now().UnixNano())
+			}
+		})
 		os.Exit(pair(context.Background(), s.cli, c))
 	}
 	ln := listen("", c.port) // single mode has no token: loopback only
@@ -525,6 +535,27 @@ func pair(ctx context.Context, cli *whatsmeow.Client, c config) int {
 
 const pairTimeout = -1
 
+// lastHistory is when the last history-sync blob arrived (unix nanos; 0 = none yet).
+var lastHistory atomic.Int64
+
+// Old chats arrive in several blobs over a minute or two. Wait until none came for
+// historyQuiet (counted from the link when none came at all), at most historyMax.
+var historyQuiet, historyMax = 45 * time.Second, 10 * time.Minute
+
+func waitHistory(linked time.Time) {
+	fmt.Println("saving old chats from the phone; keep it online...")
+	for start := time.Now(); time.Since(start) < historyMax; time.Sleep(time.Second) {
+		last := linked
+		if n := lastHistory.Load(); n > 0 {
+			last = time.Unix(0, n)
+		}
+		if time.Since(last) > historyQuiet {
+			break
+		}
+	}
+	fmt.Println("old chats: done")
+}
+
 var pairWindow = 15 * time.Minute
 
 // pairOnce runs one QR (or code) session: 0 paired, 1 error, pairTimeout when it expired unscanned.
@@ -563,6 +594,9 @@ func pairOnce(ctx context.Context, cli *whatsmeow.Client, c config) int {
 			time.Sleep(10 * time.Second)
 			writeCredsMarker(c.session, cli.Store.ID.String())
 			fmt.Println("paired:", cli.Store.ID.String())
+			if c.historyDays > 0 {
+				waitHistory(time.Now())
+			}
 			cli.Disconnect()
 			return 0
 		default:

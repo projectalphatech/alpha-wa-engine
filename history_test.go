@@ -74,3 +74,19 @@ func TestHistoryImport(t *testing.T) {
 	var nilH *History
 	nilH.Import(data, now) // history off: no panic
 }
+
+func TestWaitHistory(t *testing.T) {
+	q, m := historyQuiet, historyMax
+	defer func() { historyQuiet, historyMax = q, m }()
+	historyQuiet, historyMax = 1500*time.Millisecond, 5*time.Second
+	lastHistory.Store(0)
+	go func() { // one blob after 1s pushes the end out to ~2.5s
+		time.Sleep(time.Second)
+		lastHistory.Store(time.Now().UnixNano())
+	}()
+	start := time.Now()
+	waitHistory(start)
+	if d := time.Since(start); d < 2*time.Second || d > 4*time.Second {
+		t.Fatalf("waited %v", d)
+	}
+}
