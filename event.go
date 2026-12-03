@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"regexp"
 	"strconv"
 	"strings"
@@ -249,6 +250,22 @@ func buildEvent(v *events.Message, botIDs []string) (ev BridgeEvent, media *Medi
 		ev.Body += "]"
 		ev.NativeMetadata["poll"] = map[string]any{"question": x.GetName(), "options": opts,
 			"selectableCount": max(1, int(x.GetSelectableOptionsCount()))}
+	case m.GetListResponseMessage() != nil:
+		x := m.GetListResponseMessage()
+		ci = x.GetContextInfo()
+		menuReply(&ev, "list", x.GetSingleSelectReply().GetSelectedRowID(), x.GetTitle())
+	case m.GetButtonsResponseMessage() != nil:
+		x := m.GetButtonsResponseMessage()
+		ci = x.GetContextInfo()
+		menuReply(&ev, "buttons", x.GetSelectedButtonID(), x.GetSelectedDisplayText())
+	case m.GetInteractiveResponseMessage() != nil:
+		x := m.GetInteractiveResponseMessage()
+		var p struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal([]byte(x.GetNativeFlowResponseMessage().GetParamsJSON()), &p)
+		ci = x.GetContextInfo()
+		menuReply(&ev, "native_flow", p.ID, orDefault(p.ID, x.GetBody().GetText()))
 	case m.GetPollUpdateMessage() != nil:
 		// The caller decrypts the vote (needs the client) and fills the option names.
 		target := m.GetPollUpdateMessage().GetPollCreationMessageKey().GetID()

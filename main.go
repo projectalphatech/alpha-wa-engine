@@ -66,6 +66,7 @@ type config struct {
 	sendTimeout    time.Duration
 	labels         bool
 	linkPreview    bool   // WHATSAPP_LINK_PREVIEW=1: link cards on /send
+	menuButtons    bool   // WHATSAPP_MENU=1: a keycap numbered menu in /send goes out as a tap-to-pick button
 	rejectCalls    bool   // WHATSAPP_REJECT_CALLS=1
 	approval       string // WHATSAPP_APPROVAL=new_chats|all: /send waits for POST /approvals/{id}
 	takeoverMin    int    // WHATSAPP_TAKEOVER_MIN: owner phone send pauses the bot in that chat this long; 0 = off
@@ -163,6 +164,7 @@ func buildConfig(c config, env getenv) config {
 	c.sendTimeout = time.Duration(envInt(env, "WHATSAPP_SEND_TIMEOUT_MS", 60000)) * time.Millisecond
 	c.labels = env("WHATSAPP_LABELS") == "1"
 	c.linkPreview = envOn(env, "WHATSAPP_LINK_PREVIEW")
+	c.menuButtons = envOn(env, "WHATSAPP_MENU")
 	c.rejectCalls = envOn(env, "WHATSAPP_REJECT_CALLS")
 	c.historyDays = envInt(env, "WHATSAPP_HISTORY_DAYS", 30)
 	c.takeoverMin = max(0, envInt(env, "WHATSAPP_TAKEOVER_MIN", 0))
@@ -397,6 +399,10 @@ func onMessage(v *events.Message, c config, cli *whatsmeow.Client, wa *meow, inb
 		} else {
 			ev.NativeMetadata["pollUpdate"] = map[string]any{"pollId": id, "selectedOptions": sel}
 			ev.Body = "[Poll vote: " + strings.Join(sel, ", ") + "]"
+			if _, known := wa.polls.Load(id); known && len(sel) > 0 {
+				// A vote on our own poll reads like the client typed the option.
+				menuReply(&ev, "poll", strings.Join(sel, ", "), "")
+			}
 		}
 		cancel()
 	}

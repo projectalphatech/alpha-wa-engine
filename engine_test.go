@@ -172,6 +172,10 @@ func (f *fakeWA) SendPoll(_ context.Context, chat, q string, opts []string, n in
 	f.sent = append(f.sent, fmt.Sprintf("poll|%s|%v|%d", q, opts, n))
 	return "P1", nil
 }
+func (f *fakeWA) SendMenu(_ context.Context, chat, style, text, title string, opts []string) (string, error) {
+	f.sent = append(f.sent, fmt.Sprintf("menu|%s|%s|%s|%v", style, text, title, opts))
+	return "U1", nil
+}
 func (f *fakeWA) SendLocation(_ context.Context, chat string, lat, lng float64, name, addr string) (string, error) {
 	f.sent = append(f.sent, fmt.Sprintf("loc|%v|%v|%s", lat, lng, name))
 	return "L1", nil

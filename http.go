@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -20,6 +21,7 @@ type WA interface {
 	OnWhatsApp(ctx context.Context, phones []string) (map[string]OnWA, error)
 	SendMedia(ctx context.Context, chatID string, m OutMedia) (string, error)
 	SendPoll(ctx context.Context, chatID, question string, options []string, selectable int) (string, error)
+	SendMenu(ctx context.Context, chatID, style, text, title string, options []string) (string, error)
 	SendLocation(ctx context.Context, chatID string, lat, lng float64, name, address string) (string, error)
 	Edit(ctx context.Context, chatID, messageID, text string) error
 	GroupInfo(ctx context.Context, chatID string) (name string, participants []string, err error)
@@ -56,6 +58,7 @@ type Server struct {
 	maxLen       int
 	chunkDelay   time.Duration
 	linkPreview  bool
+	menuButtons  bool
 	sendTimeout  time.Duration
 	start        time.Time
 	sendMu       sync.Mutex // one send at a time per number, like bridge.js _sendQueue
@@ -85,6 +88,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /edit", s.edit)
 	mux.HandleFunc("POST /send-media", s.sendMedia)
 	mux.HandleFunc("POST /send-poll", s.sendPoll)
+	mux.HandleFunc("POST /send-menu", s.sendMenu)
 	mux.HandleFunc("POST /send-location", s.sendLocation)
 	mux.HandleFunc("GET /chat/{id}", s.chatInfo)
 	mux.HandleFunc("POST /chat/{id}/resume", s.resume)
@@ -234,6 +238,18 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	}
 	if d := s.guard.typingFor(chatID, msg); d > 0 && s.wa.Typing(ctx, chatID) == nil {
 		time.Sleep(d)
+	}
+	if s.menuButtons && !s.rules.isHQ(chatID) {
+		if intro, opts := keycapMenu(msg); opts != nil {
+			s.sendMu.Lock()
+			id, err := s.wa.SendMenu(ctx, chatID, "buttons", intro, "", opts)
+			s.sendMu.Unlock()
+			if err == nil {
+				writeJSON(w, 200, map[string]any{"success": true, "messageId": id, "messageIds": []string{id}, "chatId": chatID, "menu": true})
+				return
+			}
+			log.Printf("menu buttons to %s failed, sending as text: %v", chatID, err)
+		}
 	}
 	// Fetched before the lock so a slow site never holds up other sends. Never for HQ: its CRM
 	// login links are one-time, and a GET could use them up.

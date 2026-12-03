@@ -159,6 +159,23 @@ paths:
                     options: { type: array, items: { type: string }, minItems: 2 }
                     selectableCount: { type: integer }
       responses: { "200": { $ref: "#/components/responses/Result" } }
+  /send-menu:
+    post:
+      summary: Send a tappable menu (poll or native-flow buttons); a tap arrives as a text message with the option
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/SendBody"
+                - type: object
+                  required: [options]
+                  properties:
+                    style: { type: string, enum: [poll, buttons], default: poll }
+                    text: { type: string }
+                    title: { type: string }
+                    options: { type: array, items: { type: string }, minItems: 2, maxItems: 12 }
+      responses: { "200": { $ref: "#/components/responses/Result" } }
   /send-location:
     post:
       summary: Send a location pin
