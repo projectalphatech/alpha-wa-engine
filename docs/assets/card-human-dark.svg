@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="ui-sans-serif,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Human in charge: Owner takeover, approval queue, no-code auto-reply">
+<style>@keyframes kn{0%,40%{transform:translateX(-52px)}50%,90%{transform:none}100%{transform:translateX(-52px)}}#knob{animation:kn 4s ease-in-out infinite}@media (prefers-reduced-motion: reduce){*{animation:none!important}}</style>
+<rect x="1" y="1" width="438" height="148" rx="14" fill="#161b22" stroke="#30363d"/>
+<g transform="translate(0 3)"><rect x="26" y="56" width="88" height="36" rx="18" fill="#21262d" stroke="#30363d"/>
+<g id="knob"><circle cx="96" cy="74" r="15" fill="#25d366"/></g>
+<text x="44" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#e6edf3">AI</text>
+<text x="96" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#e6edf3">you</text></g>
+<text x="146" y="62" font-size="19" font-weight="700" fill="#e6edf3">Human in charge</text>
+<text x="146" y="90" font-size="14" fill="#8b949e">Owner takeover, approval queue,</text>
+<text x="146" y="110" font-size="14" fill="#8b949e">no-code auto-reply</text>
+</svg>

@@ -16,6 +16,7 @@ Chat ids are JIDs: `15557654321@s.whatsapp.net` (a person), `...@lid` (a person,
 | `POST /requeue` | put messages back in the queue |
 | `POST /send` `{"chatId","message","replyTo"?,"requireExists"?}` | send text; long text is split into chunks |
 | `POST /send-media` `{"chatId","filePath","caption"?,"ptt"?,"mediaType"?}` | image, video, document, audio, voice note or sticker |
+| `POST /send-menu` `{"chatId","text"?,"title"?,"options","style"?}` | tappable menu: `poll` (default) or `buttons` (reply buttons). A tap arrives as a text message with the option as the body and `menuReply` in the metadata |
 | `POST /edit`, `/send-poll`, `/send-location`, `/send-contact` | edit a sent message, send a poll, a location or a contact card |
 | `POST /react` `{"chatId","messageId","emoji","fromMe"?,"participant"?}` | react; empty `emoji` removes it. In groups, `participant` is required unless `fromMe` |
 | `POST /revoke` `{"chatId","messageId"}` | delete one of our own messages for everyone |

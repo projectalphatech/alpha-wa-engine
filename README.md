@@ -52,6 +52,16 @@ claude mcp add --transport http whatsapp http://127.0.0.1:3100/mcp --header "$AU
 
 Giving an agent or a client one number only? Make a [per-number key](docs/api.md#per-number-api-keys) instead of sharing the admin token.
 
+## Tappable menus
+
+Send a menu people tap instead of type. A tap comes back as a plain text message, so your bot or agent needs no new code.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/menu-dark.svg"><img src="docs/assets/menu-light.svg" alt="A numbered keycap menu sent through /send turns into WhatsApp reply buttons; the customer taps one and the choice arrives as a text message." width="100%"></picture>
+
+- `POST /send-menu` `{"chatId","text","options":[...],"style":"poll"|"buttons"}` sends a poll or reply buttons.
+- `WHATSAPP_MENU=1` turns a 1️⃣ 2️⃣ 3️⃣ list inside a normal `/send` into buttons, so an existing bot gets them with no change. If the button send fails, the text goes out as written.
+- A tap or vote arrives with the option as the body and `menuReply` in the metadata.
+
 ## How it works
 
 <picture>
@@ -73,6 +83,10 @@ Giving an agent or a client one number only? Make a [per-number key](docs/api.md
 <tr>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-heal-dark.svg"><img src="docs/assets/card-heal-light.svg" alt="Self-healing: finds a deaf socket and reconnects; health score per number" width="100%"></picture></td>
 <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-multi-dark.svg"><img src="docs/assets/card-multi-light.svg" alt="Many numbers in one process, live dashboard with QR linking, per-number API keys" width="100%"></picture></td>
+</tr>
+<tr>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-menu-dark.svg"><img src="docs/assets/card-menu-light.svg" alt="Tappable menus: polls or reply buttons; taps come back as plain text" width="100%"></picture></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/card-human-dark.svg"><img src="docs/assets/card-human-light.svg" alt="Human in charge: owner takeover, approval queue, no-code auto-reply" width="100%"></picture></td>
 </tr>
 </table>
 
@@ -122,6 +136,8 @@ Everything is off until you set it. The ones most people want:
 | `WHATSAPP_OPTOUT_FILE` | contacts who say stop are never messaged again |
 | `ALPHA_WA_WEBHOOK_SECRET` | sign webhooks |
 | `WHATSAPP_TRANSCRIBE_URL` | turn voice notes into text |
+| `WHATSAPP_MENU=1` | numbered 1️⃣ 2️⃣ menus in `/send` go out as tap-to-pick buttons |
+| `WHATSAPP_TAKEOVER_MIN`, `WHATSAPP_APPROVAL`, `WHATSAPP_AUTOREPLY_URL` | owner takeover, approval queue, no-code auto-reply |
 
 All of it: [docs/config.md](docs/config.md). The full HTTP API: [docs/api.md](docs/api.md) and [`openapi.yaml`](openapi.yaml).
 

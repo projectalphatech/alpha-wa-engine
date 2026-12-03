@@ -151,6 +151,59 @@ def arch(t):
 '''
 
 
+def menu(t):
+    T = THEMES[t]
+    css = [
+        ".a{animation-duration:10s;animation-iteration-count:infinite;animation-timing-function:ease-out;"
+        "transform-box:fill-box}",
+        appear("bub", 18), appear("b1", 22), appear("b2", 25), appear("b3", 28),
+        "@keyframes hit{0%,46%{opacity:0}48%{opacity:1}58%,100%{opacity:0}}",
+        "@keyframes rip{0%,46%{r:4;opacity:0}47%{r:4;opacity:.9}58%,100%{r:34;opacity:0}}",
+        appear("rep", 58), appear("hook", 66),
+        "#bub{animation-name:bub}#b1{animation-name:b1}#b2{animation-name:b2}#b3{animation-name:b3}"
+        "#hit{animation-name:hit;opacity:0}#rip{animation-name:rip;opacity:0}#rep{animation-name:rep}"
+        "#hook{animation-name:hook}",
+        "@keyframes flow{to{stroke-dashoffset:-32}}.f{stroke-dasharray:6 10;animation:flow 1.2s linear infinite}",
+        REDUCE,
+    ]
+    key = lambda y, n, label: (f'<rect x="72" y="{y}" width="24" height="24" rx="6" fill="{T["chip"]}" stroke="{T["line"]}"/>'
+                               f'<text x="84" y="{y + 17}" text-anchor="middle" font-size="13" font-weight="700" '
+                               f'fill="{T["text"]}">{n}</text><text x="108" y="{y + 18}" font-size="17" fill="{T["text"]}">{label}</text>')
+    btn = lambda gid, y, label: (f'<g id="{gid}" class="a"><rect x="930" y="{y}" width="286" height="34" rx="9" '
+                                 f'fill="{T["inb"]}" stroke="{T["line"]}"/><text x="1073" y="{y + 22}" text-anchor="middle" '
+                                 f'font-size="15" font-weight="600" fill="{T["green"]}">↩ {label}</text></g>')
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" font-family="{SANS}" role="img" aria-label="Tappable menus: the agent sends a plain numbered menu, the customer sees reply buttons, taps one, and the tap comes back as a normal text message.">
+<style>{"".join(css)}</style>
+<rect width="1280" height="420" rx="16" fill="{T["bg"]}"/>
+<rect x="40" y="60" width="560" height="300" rx="16" fill="{T["panel"]}" stroke="{T["line"]}"/>
+<text x="72" y="100" font-family="{MONO}" font-size="14" fill="{T["muted"]}">POST /n/shop/send  ·  message:</text>
+<text x="72" y="146" font-size="19" font-weight="600" fill="{T["text"]}">Hi! What can we help with?</text>
+{key(170, 1, "Website")}{key(206, 2, "WhatsApp agent")}{key(242, 3, "CRM")}
+<text x="72" y="320" font-size="14" fill="{T["muted"]}">Plain numbered text in. Reply buttons out.</text>
+<text x="72" y="340" font-size="14" fill="{T["muted"]}">If buttons fail, it goes out as the same text.</text>
+<path d="M600 210 L 740 210" fill="none" stroke="{T["line"]}" stroke-width="2"/>
+<path class="f" d="M600 210 L 740 210" fill="none" stroke="{T["green"]}" stroke-width="2"/>
+<text x="670" y="196" text-anchor="middle" font-family="{MONO}" font-size="12" fill="{T["muted"]}">WHATSAPP_MENU=1</text>
+<rect x="740" y="30" width="500" height="360" rx="18" fill="{T["panel"]}" stroke="{T["line"]}"/>
+<circle cx="776" cy="68" r="16" fill="{T["green"]}"/>
+<text x="776" y="73" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">S</text>
+<text x="802" y="64" font-size="15" font-weight="600" fill="{T["text"]}">Shop</text>
+<text x="802" y="82" font-size="12" fill="{T["muted"]}">+1 555 0100 · customer's phone</text>
+<line x1="740" y1="102" x2="1240" y2="102" stroke="{T["line"]}"/>
+<g id="bub" class="a"><rect x="930" y="118" width="286" height="44" rx="10" fill="{T["outb"]}"/>
+  <text x="946" y="146" font-size="15" fill="{T["outt"]}">Hi! What can we help with?</text></g>
+{btn("b1", 168, "Website")}{btn("b2", 206, "WhatsApp agent")}{btn("b3", 244, "CRM")}
+<rect id="hit" x="930" y="206" width="286" height="34" rx="9" fill="{T["glow"]}" stroke="{T["green"]}"/>
+<circle id="rip" cx="1073" cy="223" r="4" fill="none" stroke="{T["green"]}" stroke-width="3"/>
+<g id="rep" class="a"><rect x="764" y="292" width="162" height="40" rx="10" fill="{T["inb"]}" stroke="{T["line"]}"/>
+  <text x="778" y="317" font-size="15" fill="{T["int"]}">WhatsApp agent</text></g>
+<g id="hook" class="a"><rect x="944" y="300" width="272" height="24" rx="12" fill="{T["chip"]}" stroke="{T["line"]}"/>
+  <text x="1080" y="316" text-anchor="middle" font-family="{MONO}" font-size="12" fill="{T["muted"]}">→ text · menuReply · buttons</text></g>
+<text x="764" y="368" font-size="12" fill="{T["muted"]}">The tap reaches your app or agent as a normal text message.</text>
+</svg>
+'''
+
+
 CARDS = [
     ("guard", "Ban guard", "Warm-up autopilot, spam check,", "ban warning, standby failover"),
     ("receipts", "Delivery + read receipts", "Per message, with webhooks.", "Seen-no-reply vs never arrived"),
@@ -158,6 +211,8 @@ CARDS = [
     ("mcp", "Built-in MCP server", "13 tools for Claude and other", "agents. No extra process"),
     ("heal", "Self-healing", "Finds a deaf socket and reconnects.", "0-100 health score per number"),
     ("multi", "Many numbers, one process", "Live dashboard with QR linking,", "per-number API keys"),
+    ("menu", "Tappable menus", "Polls or reply buttons. Taps", "come back as plain text"),
+    ("human", "Human in charge", "Owner takeover, approval queue,", "no-code auto-reply"),
 ]
 
 
@@ -185,6 +240,15 @@ def card(t, key, title, l1, l2):
         "multi": "".join(
             f'<g class="ph p{i}"><rect x="{28 + i * 30}" y="{40 + i * 6}" width="40" height="66" rx="8" fill="{T["panel"]}" stroke="{g if i == 2 else ln}" stroke-width="2"/>'
             f'<circle cx="{48 + i * 30}" cy="{96 + i * 6}" r="3" fill="{g}"/></g>' for i in range(3)),
+        "menu": "".join(
+            f'<rect x="26" y="{38 + i * 24}" width="88" height="18" rx="6" fill="{T["chip"]}" stroke="{ln}"/>'
+            f'<rect x="38" y="{45 + i * 24}" width="{44 - i * 8}" height="4" rx="2" fill="{g}"/>' for i in range(3))
+            + f'<rect id="pick" x="26" y="62" width="88" height="18" rx="6" fill="{T["glow"]}" stroke="{g}" stroke-width="2"/>'
+              f'<circle id="tap" cx="96" cy="71" r="5" fill="{g}"/>',
+        "human": f'''<rect x="26" y="56" width="88" height="36" rx="18" fill="{T["chip"]}" stroke="{ln}"/>
+<g id="knob"><circle cx="96" cy="74" r="15" fill="{g}"/></g>
+<text x="44" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="{T["text"]}">AI</text>
+<text x="96" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="{T["text"]}">you</text>''',
     }[key]
     css = {
         "guard": "@keyframes sw{0%,100%{transform:rotate(-38deg)}50%{transform:rotate(-12deg)}}"
@@ -195,6 +259,10 @@ def card(t, key, title, l1, l2):
         "heal": "@keyframes bt{0%{stroke-dashoffset:100}60%,100%{stroke-dashoffset:0}}#beat{stroke-dasharray:100;animation:bt 2.4s ease-in-out infinite}",
         "multi": "@keyframes up{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}"
                  ".ph{animation:up 2.4s ease-in-out infinite}.p1{animation-delay:.3s}.p2{animation-delay:.6s}",
+        "menu": "@keyframes pk{0%,40%{opacity:0}50%,85%{opacity:1}100%{opacity:0}}#pick{animation:pk 3s infinite}"
+                "@keyframes tp{0%,35%{r:5;opacity:0}45%{r:5;opacity:1}60%,100%{r:14;opacity:0}}#tap{animation:tp 3s infinite;opacity:0}",
+        "human": "@keyframes kn{0%,40%{transform:translateX(-52px)}50%,90%{transform:none}100%{transform:translateX(-52px)}}"
+                 "#knob{animation:kn 4s ease-in-out infinite}",
     }[key]
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" font-family="{SANS}" role="img" aria-label="{title}: {l1} {l2}">
 <style>{css}{REDUCE}</style>
@@ -282,6 +350,7 @@ def main():
     for t in THEMES:
         files[f"hero-{t}.svg"] = hero(t)
         files[f"arch-{t}.svg"] = arch(t)
+        files[f"menu-{t}.svg"] = menu(t)
         for c in CARDS:
             files[f"card-{c[0]}-{t}.svg"] = card(t, *c)
     for name, svg in [terminal("demo-quickstart.svg", "quick start", QUICKSTART,
