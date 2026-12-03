@@ -293,6 +293,18 @@ func buildEvent(v *events.Message, botIDs []string) (ev BridgeEvent, media *Medi
 		if q := ci.GetQuotedMessage(); q != nil {
 			ev.HasQuotedMessage = true
 			ev.QuotedText = orDefault(q.GetConversation(), q.GetExtendedTextMessage().GetText())
+			// A reply to our photo/video/file carries its caption, which is often what the client means.
+			switch {
+			case q.GetImageMessage() != nil:
+				ev.QuotedMediaType = "image"
+				ev.QuotedText = orDefault(ev.QuotedText, q.GetImageMessage().GetCaption())
+			case q.GetVideoMessage() != nil:
+				ev.QuotedMediaType = "video"
+				ev.QuotedText = orDefault(ev.QuotedText, q.GetVideoMessage().GetCaption())
+			case q.GetDocumentMessage() != nil:
+				ev.QuotedMediaType = "document"
+				ev.QuotedText = orDefault(ev.QuotedText, q.GetDocumentMessage().GetCaption())
+			}
 		}
 		if ad := ci.GetExternalAdReply(); ad != nil {
 			ev.AdContext = &AdContext{

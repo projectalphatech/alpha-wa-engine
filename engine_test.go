@@ -79,6 +79,23 @@ func TestBuildEventLIDText(t *testing.T) {
 	}
 }
 
+// A reply to our product photo: the quoted caption becomes quotedText, so the bot knows which product.
+func TestBuildEventQuotedImageCaption(t *testing.T) {
+	pn := types.NewJID("201000000000", types.DefaultUserServer)
+	v := &events.Message{
+		Info: types.MessageInfo{MessageSource: types.MessageSource{Chat: pn, Sender: pn}, ID: "R"},
+		Message: &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{
+			Text: proto.String("ده بكام"),
+			ContextInfo: &waE2E.ContextInfo{StanzaID: proto.String("P1"),
+				QuotedMessage: &waE2E.Message{ImageMessage: &waE2E.ImageMessage{Caption: proto.String("بوكس 590")}}},
+		}},
+	}
+	ev, _, ok := buildEvent(v, nil)
+	if !ok || ev.QuotedText != "بوكس 590" || ev.QuotedMediaType != "image" || *ev.QuotedMessageID != "P1" {
+		t.Errorf("quoted image: %+v", ev)
+	}
+}
+
 func TestBuildEventVoiceNote(t *testing.T) {
 	pn := types.NewJID("201000000000", types.DefaultUserServer)
 	v := &events.Message{
