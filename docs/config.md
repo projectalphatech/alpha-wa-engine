@@ -19,7 +19,7 @@ In single mode, set these in the environment. In manager mode, put them in a num
 | `WHATSAPP_MAX_MSG_AGE_SEC` | drop older messages after a reconnect |
 | `WHATSAPP_MAX_MESSAGE_LENGTH`, `WHATSAPP_CHUNK_DELAY_MS`, `WHATSAPP_SEND_TIMEOUT_MS` | chunking and timeouts |
 | `WHATSAPP_INBOUND_JOURNAL` | JSONL journal of inbound messages; default `<session>/../inbound-journal.jsonl` |
-| `WHATSAPP_HISTORY_DAYS` | message history for `/chats`, `/history` and MCP (default 30, `0` = off) |
+| `WHATSAPP_HISTORY_DAYS` | message history for `/chats`, `/history` and MCP (default 180, `0` = off). Also how many days of old chats the phone is asked for when a number links; they are imported into history only. A number linked before this keeps what it has; link it again to import. |
 | `WHATSAPP_MENU=1` | A `/send` whose text holds a 1️⃣ 2️⃣ … list (2–9 lines, in order) goes out as one message with a reply button per option. The HQ chat stays text. If the button send fails, the plain text is sent. |
 
 ## Ban-risk guard and warm-up
