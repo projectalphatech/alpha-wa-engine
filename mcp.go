@@ -124,8 +124,8 @@ func (h mcpHost) call(ctx context.Context, name string, a mcpArgs) (string, bool
 		text, isErr := h.waitForMessage(ctx, a)
 		return text, isErr, true
 	}
-	if name == "send_media" && h.noMedia {
-		return "send_media needs the admin token (filePath reads files on the engine host)", true, true
+	if name == "send_media" && h.noMedia && a.s("filePath") != "" {
+		return "send_media with filePath needs the admin token (filePath reads files on the engine host); use url or base64", true, true
 	}
 	if name == "list_numbers" {
 		b, _ := json.Marshal(h.numbers())
@@ -157,8 +157,12 @@ func (h mcpHost) call(ctx context.Context, name string, a mcpArgs) (string, bool
 		body = map[string]any{"chatId": a.chat("chatId"), "message": a.s("text"), "replyTo": a.s("replyTo")}
 	case "send_media":
 		method, path = "POST", "/send-media"
-		body = map[string]any{"chatId": a.chat("chatId"), "filePath": a.s("filePath"), "mediaType": a.s("mediaType"),
-			"caption": a.s("caption"), "fileName": a.s("fileName")}
+		mb := map[string]any{"chatId": a.chat("chatId"), "filePath": a.s("filePath"), "url": a.s("url"), "base64": a.s("base64"),
+			"mediaType": a.s("mediaType"), "caption": a.s("caption"), "fileName": a.s("fileName"), "replyTo": a.s("replyTo")}
+		if v, ok := a["voice"].(bool); ok {
+			mb["voice"] = v
+		}
+		body = mb
 	case "react":
 		method, path = "POST", "/react"
 		body = map[string]any{"chatId": a.chat("chatId"), "messageId": a.s("messageId"), "emoji": a.s("emoji"),
@@ -292,10 +296,14 @@ var (
 			map[string]any{"query": str("Text to find"), "chatId": chatProp, "limit": limitProp}),
 		tool("send_text", "Send a text message. Refused for opted-out chats and when the ban guard says slow down.",
 			[]string{"chatId", "text"}, map[string]any{"chatId": chatProp, "text": str("Message text"), "replyTo": str("Message id to quote")}),
-		tool("send_media", "Send a file that is on the engine's host: image, video, audio, document or sticker.",
-			[]string{"chatId", "filePath"}, map[string]any{"chatId": chatProp, "filePath": str("Absolute path on the engine host"),
+		tool("send_media", "Send an image, video, audio, voice note, document or sticker. Give exactly one of url, base64 or filePath.",
+			[]string{"chatId"}, map[string]any{"chatId": chatProp,
+				"url":       str("Public http(s) link to the file"),
+				"base64":    str("File bytes as base64 or a data: URI (up to ~15 MB)"),
+				"filePath":  str("Absolute path on the engine host (admin token only)"),
 				"mediaType": str("image, video, audio, voice, document or sticker (guessed from the file when empty)"),
-				"caption":   str("Caption"), "fileName": str("File name shown for documents")}),
+				"voice":     map[string]any{"type": "boolean", "description": "Audio only: true (default) = voice note, false = music file"},
+				"caption":   str("Caption"), "fileName": str("File name shown for documents"), "replyTo": str("Message id to quote")}),
 		tool("react", "React to a message with an emoji; empty emoji removes the reaction.", []string{"chatId", "messageId", "emoji"},
 			map[string]any{"chatId": chatProp, "messageId": str("Message id"), "emoji": str("One emoji, or empty"),
 				"fromMe":      map[string]any{"type": "boolean", "description": "The message is ours"},

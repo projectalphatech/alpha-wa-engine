@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"go.mau.fi/whatsmeow"
 )
 
 // WA is what the HTTP layer needs from WhatsApp; whatsmeow in production, a fake in tests.
@@ -19,6 +21,7 @@ type WA interface {
 	Typing(ctx context.Context, chatID string) error
 	MarkRead(ctx context.Context, key ReceiptKey) error
 	OnWhatsApp(ctx context.Context, phones []string) (map[string]OnWA, error)
+	UploadMedia(ctx context.Context, m *OutMedia) error // runs outside sendMu; SendMedia uploads itself if skipped
 	SendMedia(ctx context.Context, chatID string, m OutMedia) (string, error)
 	SendPoll(ctx context.Context, chatID, question string, options []string, selectable int) (string, error)
 	SendMenu(ctx context.Context, chatID, style, text, title string, options []string) (string, error)
@@ -40,8 +43,13 @@ type OutMedia struct {
 	Caption  string
 	FileName string
 	PTT, GIF bool
-	Seconds  uint32 // voice notes: length and 64 bars for the bubble
+	Seconds  uint32 // voice notes and videos: length; voice notes also get 64 bars for the bubble
 	Waveform []byte
+	Thumb    []byte // small JPEG shown before the download (images, videos)
+	Width    uint32
+	Height   uint32
+	ReplyTo  string                    // message id to quote
+	Up       *whatsmeow.UploadResponse // set by UploadMedia
 }
 
 type OnWA struct {

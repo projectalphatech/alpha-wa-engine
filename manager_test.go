@@ -254,7 +254,10 @@ func TestKeys(t *testing.T) {
 	if code, _ := do(t, "POST", ts.URL+"/n/a/send-media", key, `{"chatId":"1@s.whatsapp.net","filePath":"/etc/passwd"}`); code != 403 {
 		t.Fatalf("send-media with a key = %d", code)
 	}
-	if code, _ := do(t, "POST", ts.URL+"/n/a/schedule", key, `{"at":"x","path":"/send-media","body":{}}`); code != 403 {
+	if code, out := do(t, "POST", ts.URL+"/n/a/send-media", key, `{"chatId":"1@s.whatsapp.net","url":"https://example.com/a.jpg"}`); code == 403 {
+		t.Fatalf("url send-media with a key = %d %s", code, out)
+	}
+	if code, _ := do(t, "POST", ts.URL+"/n/a/schedule", key, `{"at":"x","path":"/send-media","body":{"filePath":"/etc/passwd"}}`); code != 403 {
 		t.Fatalf("scheduled send-media with a key = %d", code)
 	}
 	if code, out := do(t, "POST", ts.URL+"/mcp", key, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_numbers","arguments":{}}}`); code != 200 ||

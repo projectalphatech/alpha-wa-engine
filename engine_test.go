@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -162,9 +164,11 @@ func TestInboxDurableAndCapped(t *testing.T) {
 }
 
 type fakeWA struct {
-	state string
-	sent  []string
-	media []OutMedia
+	state   string
+	sent    []string
+	media   []OutMedia
+	lock    *sync.Mutex // when set, UploadMedia checks the send lock is free
+	uploads int
 }
 
 func (f *fakeWA) State() string { return f.state }
@@ -180,6 +184,16 @@ func (f *fakeWA) Typing(context.Context, string) error       { return nil }
 func (f *fakeWA) MarkRead(context.Context, ReceiptKey) error { return nil }
 func (f *fakeWA) OnWhatsApp(_ context.Context, p []string) (map[string]OnWA, error) {
 	return map[string]OnWA{}, nil
+}
+func (f *fakeWA) UploadMedia(_ context.Context, m *OutMedia) error {
+	if f.lock != nil {
+		if !f.lock.TryLock() {
+			return errors.New("upload ran under the send lock")
+		}
+		f.lock.Unlock()
+	}
+	f.uploads++
+	return nil
 }
 func (f *fakeWA) SendMedia(_ context.Context, chat string, m OutMedia) (string, error) {
 	f.media = append(f.media, m)
