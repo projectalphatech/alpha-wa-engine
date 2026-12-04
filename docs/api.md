@@ -15,7 +15,7 @@ Chat ids are JIDs: `15557654321@s.whatsapp.net` (a person), `...@lid` (a person,
 | `GET /messages` | hand out queued inbound messages (they leave the queue) |
 | `POST /requeue` | put messages back in the queue |
 | `POST /send` `{"chatId","message","replyTo"?,"requireExists"?}` | send text; long text is split into chunks |
-| `POST /send-media` `{"chatId","filePath","caption"?,"ptt"?,"mediaType"?}` | image, video, document, audio, voice note or sticker |
+| `POST /send-media` `{"chatId","filePath"\|"url"\|"base64","mediaType"?,"caption"?,"fileName"?,"replyTo"?,"voice"?}` | image, video, document, audio, voice note or sticker (see below) |
 | `POST /send-menu` `{"chatId","text"?,"title"?,"options","style"?}` | tappable menu: `poll` (default) or `buttons` (reply buttons). A tap arrives as a text message with the option as the body and `menuReply` in the metadata |
 | `POST /edit`, `/send-poll`, `/send-location`, `/send-contact` | edit a sent message, send a poll, a location or a contact card |
 | `POST /react` `{"chatId","messageId","emoji","fromMe"?,"participant"?}` | react; empty `emoji` removes it. In groups, `participant` is required unless `fromMe` |
@@ -27,6 +27,8 @@ Chat ids are JIDs: `15557654321@s.whatsapp.net` (a person), `...@lid` (a person,
 | `GET /receipts?chat=&limit=50` | sent messages with delivered, read and played times |
 
 Inbound message types: text, image, video or GIF, audio and voice note, document, sticker, location, contacts, reactions, polls and poll votes. Quotes, mentions and click-to-WhatsApp ad context (`adContext`) are included.
+
+Media: give exactly one of `filePath`, `url` or `base64`. `url` is a public http(s) link (private and loopback addresses are refused, 100 MB max). `base64` may be a `data:` URI (up to ~15 MB). Images and videos get a preview, size and length. Images over 5 MB or 1600 px are shrunk to JPEG. Non-mp4 or non-H.264 video is re-encoded to H.264 mp4 so iPhones play it. Audio is a voice note unless `"voice":false` (then a music file: mp3/m4a/aac/ogg/amr as is, others to mp3); `mediaType:"voice"` forces a voice note. `replyTo` quotes a message. Limits after conversion: image 5 MB, video/audio 64 MB, document 100 MB, sticker 500 KB; over that is HTTP 413.
 
 Stickers: `/send-media` with `"mediaType":"sticker"`. WebP is sent as is; PNG and JPEG are converted to a 512 px WebP (needs ffmpeg with libwebp, so use the `-ffmpeg` image).
 
@@ -84,7 +86,7 @@ With a standby set, while a number is logged out or temporarily banned, its send
 `POST /sessions/{id}/keys` returns a key `awk_...` once. Only its SHA-256 is stored, up to 20 per number.
 
 - A key opens `/n/{id}/...` and `POST /mcp` for that number only. Other numbers and the manager routes return 403; a revoked or unknown key gets 401.
-- A key can never call `/send-media` (directly or through `/schedule`), because its `filePath` reads files on the host. Use the admin token for media.
+- A key can call `/send-media` (directly or through `/schedule`) only with `url` or `base64`. A `filePath` reads files on the host, so it needs the admin token.
 
 Give a key to a client or a single agent; keep the admin token for yourself.
 

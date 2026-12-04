@@ -128,7 +128,8 @@ paths:
         "503": { $ref: "#/components/responses/Result" }
   /send-media:
     post:
-      summary: Send a file from the engine host
+      summary: Send an image, video, audio, voice note, document or sticker
+      description: "Give exactly one of filePath, url or base64. Images and videos get a preview, size and length; images over 5 MB or 1600 px become JPEG; non-mp4 or non-H.264 video is re-encoded to H.264 mp4. Limits after conversion: image 5 MB, video/audio 64 MB, document 100 MB, sticker 500 KB."
       requestBody:
         content:
           application/json:
@@ -136,13 +137,19 @@ paths:
               allOf:
                 - $ref: "#/components/schemas/SendBody"
                 - type: object
-                  required: [filePath]
                   properties:
-                    filePath: { type: string, description: Absolute path on the engine host }
+                    filePath: { type: string, description: Absolute path on the engine host (admin token only) }
+                    url: { type: string, description: "Public http(s) link; private and loopback addresses are refused; 100 MB max" }
+                    base64: { type: string, description: "File content, optionally a data: URI" }
                     mediaType: { type: string, enum: [image, video, audio, voice, document, sticker] }
                     caption: { type: string }
                     fileName: { type: string }
-      responses: { "200": { $ref: "#/components/responses/Result" } }
+                    replyTo: { type: string, description: Message ID to quote }
+                    voice: { type: boolean, description: "Audio only: false sends a music file instead of a voice note (default true)" }
+      responses:
+        "200": { $ref: "#/components/responses/Result" }
+        "400": { $ref: "#/components/responses/Result" }
+        "413": { $ref: "#/components/responses/Result" }
   /send-poll:
     post:
       summary: Send a poll
@@ -452,7 +459,7 @@ paths:
       responses: { "200": { $ref: "#/components/responses/Json" } }
     post:
       summary: Make an API key for this number (shown once)
-      description: "The key opens /n/{id}/... and /mcp for this number only. It cannot use /send-media (filePath reads files on the host)."
+      description: "The key opens /n/{id}/... and /mcp for this number only. It can use /send-media only with url or base64 (filePath reads files on the host, so it needs the admin token)."
       responses: { "200": { $ref: "#/components/responses/Json" } }
   /sessions/{id}/keys/{key}:
     servers: [{ url: "http://127.0.0.1:3100" }]

@@ -115,8 +115,9 @@ func (m *Manager) scoped(id string, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// filePath reads any file on the host: not for key holders (another number's login, the admin token).
-	if rest == "send-media" || (rest == "schedule" && r.Method == http.MethodPost && scheduleSendsMedia(r)) {
-		writeJSON(w, 403, map[string]any{"error": "send-media needs the admin token (filePath reads files on the engine host)"})
+	// url and base64 media are fine.
+	if (rest == "send-media" && r.Method == http.MethodPost && sendsHostFile(r)) || (rest == "schedule" && r.Method == http.MethodPost && scheduleSendsMedia(r)) {
+		writeJSON(w, 403, map[string]any{"error": "send-media with filePath needs the admin token (filePath reads files on the engine host); use url or base64"})
 		return
 	}
 	x := m.get(id)
@@ -127,13 +128,31 @@ func (m *Manager) scoped(id string, w http.ResponseWriter, r *http.Request) {
 	http.StripPrefix("/n/"+id, m.handler(x)).ServeHTTP(w, r)
 }
 
-// scheduleSendsMedia peeks at a /schedule body and puts it back.
-func scheduleSendsMedia(r *http.Request) bool {
+// peekBody reads a request body and puts it back.
+func peekBody(r *http.Request) []byte {
 	b, _ := io.ReadAll(http.MaxBytesReader(nil, r.Body, 20<<20))
 	r.Body = io.NopCloser(bytes.NewReader(b))
+	return b
+}
+
+// sendsHostFile: a /send-media body with a filePath (or one we can't read, to be safe).
+func sendsHostFile(r *http.Request) bool {
+	var body struct {
+		FilePath string `json:"filePath"`
+	}
+	return json.Unmarshal(peekBody(r), &body) != nil || body.FilePath != ""
+}
+
+// scheduleSendsMedia: a /schedule body that would send a host file.
+func scheduleSendsMedia(r *http.Request) bool {
 	var body struct {
 		Path string `json:"path"`
+		Body struct {
+			FilePath string `json:"filePath"`
+		} `json:"body"`
 	}
-	_ = json.Unmarshal(b, &body)
-	return strings.Contains(body.Path, "send-media")
+	if json.Unmarshal(peekBody(r), &body) != nil {
+		return true
+	}
+	return strings.Contains(body.Path, "send-media") && body.Body.FilePath != ""
 }

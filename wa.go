@@ -101,40 +101,71 @@ func optStr(s string) *string {
 	return proto.String(s)
 }
 
-func (m *meow) SendMedia(ctx context.Context, chatID string, o OutMedia) (string, error) {
-	kind := map[string]whatsmeow.MediaType{"image": whatsmeow.MediaImage, "video": whatsmeow.MediaVideo,
-		"audio": whatsmeow.MediaAudio, "sticker": whatsmeow.MediaImage}[o.Kind]
-	if kind == "" {
-		kind = whatsmeow.MediaDocument
+func mediaKind(o *OutMedia) whatsmeow.MediaType {
+	if k := map[string]whatsmeow.MediaType{"image": whatsmeow.MediaImage, "video": whatsmeow.MediaVideo,
+		"audio": whatsmeow.MediaAudio, "sticker": whatsmeow.MediaImage}[o.Kind]; k != "" {
+		return k
 	}
-	up, err := m.cli.Upload(ctx, o.Data, kind)
+	return whatsmeow.MediaDocument
+}
+
+func (m *meow) UploadMedia(ctx context.Context, o *OutMedia) error {
+	up, err := m.cli.Upload(ctx, o.Data, mediaKind(o))
 	if err != nil {
-		return "", err
+		return err
+	}
+	o.Up = &up
+	return nil
+}
+
+func (m *meow) SendMedia(ctx context.Context, chatID string, o OutMedia) (string, error) {
+	if o.Up == nil {
+		if err := m.UploadMedia(ctx, &o); err != nil {
+			return "", err
+		}
+	}
+	up, kind := o.Up, mediaKind(&o)
+	var ci *waE2E.ContextInfo
+	if o.ReplyTo != "" {
+		to, err := parseChat(chatID)
+		if err != nil {
+			return "", err
+		}
+		ci = &waE2E.ContextInfo{StanzaID: proto.String(o.ReplyTo), Participant: proto.String(to.String())}
 	}
 	n := proto.Uint64(up.FileLength)
+	w, h := optU32(o.Width), optU32(o.Height)
 	var msg *waE2E.Message
 	switch {
 	case o.Kind == "sticker":
 		msg = &waE2E.Message{StickerMessage: &waE2E.StickerMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime,
-			Width: proto.Uint32(512), Height: proto.Uint32(512)}}
+			Width: proto.Uint32(512), Height: proto.Uint32(512), ContextInfo: ci}}
 	case kind == whatsmeow.MediaImage:
 		msg = &waE2E.Message{ImageMessage: &waE2E.ImageMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
-			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, Caption: optStr(o.Caption)}}
+			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, Caption: optStr(o.Caption),
+			JPEGThumbnail: o.Thumb, Width: w, Height: h, ContextInfo: ci}}
 	case kind == whatsmeow.MediaVideo:
 		msg = &waE2E.Message{VideoMessage: &waE2E.VideoMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, Caption: optStr(o.Caption),
-			GifPlayback: proto.Bool(o.GIF)}}
+			GifPlayback: proto.Bool(o.GIF), JPEGThumbnail: o.Thumb, Width: w, Height: h, Seconds: optU32(o.Seconds), ContextInfo: ci}}
 	case kind == whatsmeow.MediaAudio:
 		msg = &waE2E.Message{AudioMessage: &waE2E.AudioMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, PTT: proto.Bool(o.PTT),
-			Seconds: proto.Uint32(o.Seconds), Waveform: o.Waveform}}
+			Seconds: proto.Uint32(o.Seconds), Waveform: o.Waveform, ContextInfo: ci}}
 	default:
 		msg = &waE2E.Message{DocumentMessage: &waE2E.DocumentMessage{URL: &up.URL, DirectPath: &up.DirectPath, MediaKey: up.MediaKey,
 			FileEncSHA256: up.FileEncSHA256, FileSHA256: up.FileSHA256, FileLength: n, Mimetype: &o.Mime, Caption: optStr(o.Caption),
-			FileName: &o.FileName, Title: &o.FileName}}
+			FileName: &o.FileName, Title: &o.FileName, JPEGThumbnail: o.Thumb, ContextInfo: ci}}
 	}
 	return m.send(ctx, chatID, msg)
+}
+
+func optU32(v uint32) *uint32 {
+	if v == 0 {
+		return nil
+	}
+	return proto.Uint32(v)
 }
 
 func (m *meow) SendPoll(ctx context.Context, chatID, question string, options []string, selectable int) (string, error) {

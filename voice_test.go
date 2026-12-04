@@ -32,7 +32,7 @@ func TestVoiceNoteFromMP3(t *testing.T) {
 	if b, err := exec.Command(ffmpegPath, "-f", "lavfi", "-i", "sine=frequency=440:duration=3", mp3).CombinedOutput(); err != nil {
 		t.Skipf("ffmpeg cannot make a test file: %s", b)
 	}
-	o, err := prepareMedia(mp3, "audio", "", "")
+	o, err := prepareMedia(mp3, mediaOpts{Type: "audio"})
 	if err != nil || !o.PTT || o.Mime != "audio/ogg; codecs=opus" || o.Seconds != 3 || len(o.Waveform) != 64 {
 		t.Fatalf("%v ptt=%v mime=%q secs=%d wave=%d", err, o.PTT, o.Mime, o.Seconds, len(o.Waveform))
 	}
